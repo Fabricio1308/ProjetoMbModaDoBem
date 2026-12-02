@@ -1,6 +1,6 @@
 # Publicação e recuperação
 
-Mantenha o preview V4 protegido. Use flags desligadas até validar a base Supabase isolada. Logística, comércio e financeiro estão disponíveis no piloto local. Consulte ROLLBACK.md antes de qualquer promoção.
+Mantenha o preview V4 protegido. Use flags desligadas até validar a base Supabase isolada. Logística tem uma RPC adicional e exige validar sua migration antes de ligar MB_FEATURE_V4_LOGISTICS. Comércio e financeiro estão disponíveis no piloto local. Consulte ROLLBACK.md antes de qualquer promoção.
 
 ## Supabase
 

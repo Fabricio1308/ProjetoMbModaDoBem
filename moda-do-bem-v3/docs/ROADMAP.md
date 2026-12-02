@@ -1,6 +1,6 @@
 # Próximas fases
 
-- Completar a persistência hospedada de logística, parceiros e financeiro.
+- Completar a persistência hospedada de parceiros e financeiro e ensaiar a logística no Supabase.
 - Ensaiar Auth, Storage, isolamento e carga no Supabase com dados fictícios.
 - Validar câmera física, acessibilidade e as duas metas de tempo com participantes.
 - Aprovar regras de reciclagem e acordos comerciais antes do piloto real.

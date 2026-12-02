@@ -16,7 +16,7 @@ const groupFields = (catalog, index, item={}, review=false, recycling=true) => {
 const button = (name, data) => '<button type="button" class="button secondary" '+data+'>'+v.h(name)+'</button>';
 const pencil = point => (point.last?' · Último utilizado':'')+(point.favorite?' · Favorito':'');
 const tableHeader='<thead><tr><th>Tipo</th><th>Conservação</th><th>Destinação</th><th>Peças</th><th>Pontos</th></tr></thead>';
-const table = (items,catalog) => '<div class="v4-table"><table>'+tableHeader+'<tbody>'+items.map(item=>
+const table = (items,catalog) => '<div class="v4-table" tabindex="0" role="region" aria-label="Tabela de conferência"><table>'+tableHeader+'<tbody>'+items.map(item=>
   '<tr><td>'+v.h(catalog.find(c=>c.id===item.category)?.label??item.category)+(item.reason?'<small>'+v.h(item.reason)+'</small>':'')+
   '</td><td>'+v.h(item.condition)+'</td><td>'+v.h(destinations[item.destination])+'</td><td>'+v.number(item.quantity)+
   '</td><td>'+v.number(item.quantity*item.unit_points)+'</td></tr>').join('')+'</tbody></table></div>';
@@ -79,7 +79,7 @@ export function fiscalPage(queue,csrf,linked) {
     v.h(row.result?resultLabel(row.result):({pending:'Aguardando entrega',received:'Recebida',reviewing:'Em análise',approved:'Aprovada',rejected:'Recusada',cancelled:'Cancelada'})[row.status])+
     '</td><td>'+v.number(row.quantity)+'</td><td>'+v.date(row.created_at)+'</td></tr>').join('');
   return v.page('Moda do Bem Fiscal',(inspector?scanner('/fiscal',csrf,'Código da solicitação','[Mm][Dd][Bb]-[a-fA-F0-9]{12,20}'):'')+
-    '<section class="card"><h2>Solicitações dos seus pontos</h2>'+(rows?'<div class="v4-table"><table><thead><tr><th>Protocolo</th><th>Local</th><th>Estado</th><th>Peças</th><th>Data</th></tr></thead><tbody>'+
+    '<section class="card"><h2>Solicitações dos seus pontos</h2>'+(rows?'<div class="v4-table" tabindex="0" role="region" aria-label="Tabela de conferência"><table><thead><tr><th>Protocolo</th><th>Local</th><th>Estado</th><th>Peças</th><th>Data</th></tr></thead><tbody>'+
       rows+'</tbody></table></div>':'<p>As solicitações aparecerão aqui quando forem registradas.</p>')+'</section>','Selecione pela câmera ou pelo código informado pelo doador.');
 }
 export function reviewPage(data,catalog,csrf,values) {

@@ -56,7 +56,12 @@ export function createSupabase(env=process.env, fetcher=fetch) {
     }
   }
   const logout = (access,scope='local') => request(auth+'/logout?scope='+scope,{ method:'POST',access });
-  const operations=(user,op,args={})=>request('/rest/v1/rpc/moda_v4',{method:'POST',access:user.access,body:{op,args}});
+  const rpc=(name,user,op,args={})=>request('/rest/v1/rpc/'+name,{method:'POST',access:user.access,body:{op,args}});
+  const operations=(user,op,args)=>rpc('moda_v4',user,op,args);
+  const logisticsModule=env.MB_FEATURE_V4_LOGISTICS==='1'?{
+    logistics:(user,filters)=>rpc('moda_v4_logistics',user,'read',filters),
+    saveLogistics:(user,kind,data)=>rpc('moda_v4_logistics',user,'write',{kind,data})
+  }:null;
   async function withDonationImage(user,item,file,persist) {
     const image_key=file?user.id+'/donations/'+item.id:null;
     if(image_key)await upload(user,image_key,file,false).catch(error=>{
@@ -73,6 +78,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
     }
   }
   const v4=env.MB_FEATURE_V4==='1'?{
+    logisticsModule,
     pointRoles:user=>operations(user,'roles'),
     donationOptions:user=>operations(user,'options'),
     favoritePoint:(user,point,active)=>operations(user,'favorite',{point,active}),

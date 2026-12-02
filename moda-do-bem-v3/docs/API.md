@@ -24,4 +24,4 @@ Formulários HTML usam POST, cookies HttpOnly/SameSite, CSRF e validação de or
 | /financeiro | GET, POST | Consultar e registrar condições, estornos, cobranças e conciliação |
 | /financeiro/exportar | GET | CSV com neutralização de fórmulas e dados do escopo autorizado |
 
-A RPC `public.moda_v4(op,args)` cobre roles, options, favorite, create, queue, find, finalize, detail, dispute, resolve, admin e save. O adaptador converte os resultados em telas. Operações inexistentes ou fora do escopo retornam erro. Injeção de dados por formulário não altera as permissões nem as regras de pontos.
+A RPC `public.moda_v4_logistics(op,args)` cobre a fila e as operações de coletores, retiradas, destinos e lotes. A RPC `public.moda_v4(op,args)` cobre roles, options, favorite, create, queue, find, finalize, detail, dispute, resolve, admin e save. O adaptador converte os resultados em telas. Operações inexistentes ou fora do escopo retornam erro. Injeção de dados por formulário não altera as permissões nem as regras de pontos.

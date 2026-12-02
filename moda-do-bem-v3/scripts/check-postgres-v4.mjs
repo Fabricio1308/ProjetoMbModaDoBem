@@ -22,7 +22,7 @@ try {
     try {await db.exec(await readFile(new URL(file,directory),'utf8'));}
     catch(error){throw new Error(file+': '+error.message,{cause:{code:error.code,position:error.position}});}
   }
-  for(const file of ['postgres.sql','postgres-v4.sql']) {
+  for(const file of ['postgres.sql','postgres-v4.sql','postgres-v4-logistics.sql']) {
     try {
       const results=await db.exec(await readFile(new URL('../tests/'+file,import.meta.url),'utf8'));
       console.log(file,JSON.stringify(results.at(-1).rows[0]));

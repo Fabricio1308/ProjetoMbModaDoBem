@@ -23,7 +23,7 @@ Para cadastrar um superadministrador local do seu ambiente, defina uma senha for
 
 Na pasta que contém `package.json`, execute `npm ci` e `npm run demo:v4`. No PowerShell, use `npm.cmd ci` e `npm.cmd run demo:v4` se necessário. Abra http://127.0.0.1:3000. A aplicação cria um SQLite temporário com contas, ponto e ofertas fictícios. O terminal exibe os acessos para doador, fiscal, logística, lojista, atendimento e equipe.
 
-O preview hospedado só pode ativar o núcleo depois da validação das migrations. Logística, comércio e financeiro estão disponíveis no piloto SQLite desta entrega.
+O preview hospedado só pode ativar doações, fiscalização e logística depois da validação das migrations. Comércio e financeiro estão disponíveis no piloto SQLite desta entrega.
 
 ## Operações
 

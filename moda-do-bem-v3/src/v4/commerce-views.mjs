@@ -136,6 +136,6 @@ export function financePage(data,csrf) {
     '</td></tr>').join('');
   return v.page('Financeiro','<div class="v4-portal v4-stack">'+summary+roles+setup+'<h2>Cobranças</h2><div class="grid two">'+
     (billing||'<p>Nenhuma cobrança fechada.</p>')+'</div><h2>Lançamentos</h2>'+v.btn('Exportar CSV','/financeiro/exportar','secondary')+
-    (chargeList?'<div class="v4-table"><table><thead><tr><th>Data</th><th>Oferta</th><th>Unidade</th><th>Valor</th><th>Situação</th></tr></thead><tbody>'+
+    (chargeList?'<div class="v4-table" tabindex="0" role="region" aria-label="Tabela de lançamentos"><table><thead><tr><th>Data</th><th>Oferta</th><th>Unidade</th><th>Valor</th><th>Situação</th></tr></thead><tbody>'+
       chargeList+'</tbody></table></div>':'<p>Nenhum lançamento disponível.</p>')+'</div>','As taxas são geradas após a utilização. Pagamentos são conciliados após recebimento.');
 }

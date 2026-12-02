@@ -64,10 +64,10 @@ export function logisticsPage(data,linked,user,csrf,filters) {
       (row.schedule?'<p>Agendada para '+v.date(row.schedule)+' · '+v.h(row.carrier??'')+' · '+v.h(row.route??'')+'</p>':'')+transitions);
   }).join('');
   const available=pickups.filter(row=>row.status==='collected'&&!row.batch&&(data.admin||row.operator===user.id));
-  const batchForm=available.length&&places.some(row=>row.active!==0)?'<details class="card"><summary>Consolidar lote pesado</summary>'+
+  const batchForm=available.length&&places.some(row=>row.active===undefined||Boolean(row.active))?'<details class="card"><summary>Consolidar lote pesado</summary>'+
     '<p>IDs disponíveis para este lote. Separe por modalidade.</p><ul>'+available.map(row=>'<li>'+v.h(row.id)+' · '+v.h(row.collector_name)+'</li>').join('')+
     '</ul>'+form(csrf,'batch',v.textarea('IDs das retiradas, separados por vírgula','pickups','','required maxlength="2000"')+
-      v.select('Destino','destination',linkOptions(places.filter(row=>row.active!==0)))+numeric('Peso bruto (g)','gross','',1,1_000_000_000)+
+      v.select('Destino','destination',linkOptions(places.filter(row=>row.active===undefined||Boolean(row.active))))+numeric('Peso bruto (g)','gross','',1,1_000_000_000)+
       numeric('Tara (g)','tare',0,0,1_000_000_000)+numeric('Peças estimadas','pieces',0)+
       v.field('Referência do comprovante','proof','text','','maxlength="300"'),'Registrar lote')+'</details>':'';
   const batchCards=batches.map(row=>card(row.recipient,'<p>'+v.h(status[row.status])+' · '+v.h(destinations[row.modality])+

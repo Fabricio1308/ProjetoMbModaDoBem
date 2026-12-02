@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { qrMatrix } from '../src/qr.mjs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
@@ -10,6 +13,45 @@ const origin='http://127.0.0.1:3198';
 const password='ModaBem-Demo-2026!';
 const artifacts=process.env.MB_SCREENSHOTS||'artifacts-v4';
 const metrics={};
+const channel=process.env.MB_CHROME_CHANNEL?{channel:process.env.MB_CHROME_CHANNEL}:{};
+async function syntheticCamera(protocol) {
+  const directory=await mkdtemp(join(tmpdir(),'moda-qr-test-'));
+  const video=join(directory,'qr.y4m');
+  const width=320,height=240,moduleSize=8;
+  const matrix=qrMatrix(protocol);
+  const luma=Buffer.alloc(width*height,235);
+  const chroma=Buffer.alloc(width*height/2,128);
+  const startX=(width-matrix.length*moduleSize)/2,startY=(height-matrix.length*moduleSize)/2;
+  for (const [y,row] of matrix.entries()) {
+    for (const [x,black] of row.entries()) {
+      if(!black)continue;
+      for(let line=0;line<moduleSize;line++) {
+        const start=(startY+y*moduleSize+line)*width+startX+x*moduleSize;
+        luma.fill(16,start,start+moduleSize);
+      }
+    }
+  }
+  const frame=Buffer.concat([Buffer.from('FRAME\n'),luma,chroma]);
+  await writeFile(video,Buffer.concat([Buffer.from('YUV4MPEG2 W320 H240 F15:1 Ip A1:1 C420jpeg\n'),frame,frame,frame,frame]));
+  let capture;
+  try {
+    capture=await chromium.launch({...channel,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture='+video]});
+    const page=await capture.newPage();
+    await page.goto(origin+'/entrar');
+    await page.getByLabel('E-mail').fill('fiscal@example.test');
+    await page.locator('#auth-password').fill(password);
+    await page.getByRole('button',{name:'Entrar',exact:true}).click();
+    await page.waitForURL(origin+'/conta');
+    await page.goto(origin+'/fiscal');
+    assert.match((await page.request.get(origin+'/fiscal')).headers()['permissions-policy'],/camera=\(self\)/);
+    await page.getByRole('button',{name:'Abrir câmera'}).click();
+    await page.getByRole('heading',{name:protocol,exact:true}).waitFor({timeout:10000});
+    metrics.syntheticCamera=true;
+  } finally {
+    await capture?.close();
+    await rm(directory,{recursive:true,force:true});
+  }
+}
 const server=spawn(process.execPath,['scripts/demo-v4.mjs'],{env:{...process.env,PORT:'3198'},stdio:'inherit'});
 let browser;
 try {
@@ -19,7 +61,7 @@ try {
     await wait(200);
   }
   await mkdir(artifacts,{recursive:true});
-  browser=await chromium.launch(process.env.MB_CHROME_CHANNEL?{channel:process.env.MB_CHROME_CHANNEL}:{});
+  browser=await chromium.launch(channel);
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
   const screenshot=name=>page.screenshot({path:artifacts+'/'+name+'.png',fullPage:true});
@@ -110,6 +152,7 @@ try {
   await responsive('v4-partners','/partners');
   await page.goto(origin+'/financeiro');
   await screenshot('v4-financeiro');
+  await syntheticCamera(protocol);
   await writeFile(artifacts+'/medicoes.json',JSON.stringify({...metrics,type:'automação sem participantes'},null,2));
   console.log(JSON.stringify(metrics));
 } finally {
