@@ -1,10 +1,10 @@
-# Checklist para publica��o
+# Checklist para publicação
 
-- [x] Preservar a base V4 na branch de refer�ncia.
-- [x] Confirmar a regress�o de recompensas no SQLite.
-- [ ] Aplicar migrations completas no Supabase QA com autoriza��o.
-- [ ] Validar flags, autentica��o e Storage no preview protegido.
-- [ ] Repetir as jornadas por perfil e conferir saldos e finan�as no PostgreSQL.
-- [ ] Validar o agendamento de expira��o e a pol�tica de suspens�o.
-- [ ] Testar QR com aparelhos f�sicos.
-- [ ] Registrar autoriza��o de promo��o e plano de rollback.
+- [x] Preservar a base V4 na branch de referência.
+- [x] Confirmar a regressão de recompensas no SQLite.
+- [ ] Aplicar migrations completas no Supabase QA com autorização.
+- [ ] Validar flags, autenticação e Storage no preview protegido.
+- [ ] Repetir as jornadas por perfil e conferir saldos e finanças no PostgreSQL.
+- [ ] Validar o agendamento de expiração e a política de suspensão.
+- [ ] Testar QR com aparelhos físicos.
+- [ ] Registrar autorização de promoção e plano de rollback.

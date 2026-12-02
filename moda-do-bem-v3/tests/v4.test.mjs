@@ -12,16 +12,16 @@ import { uid } from '../src/domain.mjs';
 const password='Ficticio-Seguro-2026!';
 const options={enableV4:true,enableLogistics:true,enableCommerce:true};
 const saved={category:'Camisetas',condition:'Bom',destination:'social',quantity:3};
-const recycled={category:'Cal�as',condition:'Inadequado para uso',destination:'recycling',quantity:2};
+const recycled={category:'Calças',condition:'Inadequado para uso',destination:'recycling',quantity:2};
 async function fixture(t,path=':memory:') {
   const repo=createLocal(path,options);
   t.after(()=>repo.close());
   const email='gestao@example.test';
-  await repo.bootstrap('Gest�o teste',email,password);
+  await repo.bootstrap('Gestão teste',email,password);
   const root=repo.session(await repo.signin({email,password}));
   async function register(name) {
     const email=name+'@example.test';
-    const credentials=await repo.signup({name:name+' fict�cio',email,password});
+    const credentials=await repo.signup({name:name+' fictício',email,password});
     return {user:repo.session(credentials),credentials};
   }
   const donor=await register('doador');
@@ -31,12 +31,12 @@ async function fixture(t,path=':memory:') {
   const partner=(await register('lojista')).user;
   const {v4}=repo;
   for(const id of ['ponto-1','ponto-2'])repo.saveAdmin(root,'points',{id,name:'Local teste '+id,city:'Barueri',state:'SP',active:true});
-  v4.saveOperations(root,'policy',{point:'ponto-1',max_pieces:'20',social:'1',recycling:'1',instructions:'T�xteis limpos'});
+  v4.saveOperations(root,'policy',{point:'ponto-1',max_pieces:'20',social:'1',recycling:'1',instructions:'Têxteis limpos'});
   for(const [user,point,role] of [[inspector,'ponto-1','inspector'],[outsider,'ponto-2','inspector'],[operator,'ponto-1','logistics']])
     v4.saveOperations(root,'member',{user_id:user.id,point,role,active:'1'});
   return {repo,v4,root,donor:donor.user,credentials:donor.credentials,inspector,outsider,operator,partner};
 }
-test('V4 agrupa roupas, preserva pontos at� a decis�o e bloqueia fiscaliza��o alheia e duplicada',async t=>{
+test('V4 agrupa roupas, preserva pontos até a decisão e bloqueia fiscalização alheia e duplicada',async t=>{
   const {repo,v4,root,donor,inspector,outsider}=await fixture(t);
   const id=uid();
   const payload={id,point:'ponto-1',campaign:null,items:[{...saved,quantity:2},{...saved,quantity:1},recycled]};
@@ -44,7 +44,7 @@ test('V4 agrupa roupas, preserva pontos at� a decis�o e bloqueia fiscaliza�
   assert.equal(v4.createDonation(donor,payload),id);
   assert.equal(repo.dashboard(donor).overview.balance,0);
   assert.equal(v4.donationOptions(donor).points[0].last,true);
-  assert.equal(v4.donationOptions(donor).points[0].instructions,'T�xteis limpos');
+  assert.equal(v4.donationOptions(donor).points[0].instructions,'Têxteis limpos');
   v4.favoritePoint(donor,'ponto-2',true);
   assert.equal(v4.donationOptions(donor).points[1].favorite,true);
   const donation=repo.donation(id,donor);
@@ -55,19 +55,19 @@ test('V4 agrupa roupas, preserva pontos at� a decis�o e bloqueia fiscaliza�
   const found=v4.findInspection(inspector,donation.protocol);
   assert.equal(found.items.length,2);
   assert.equal(found.items[1].unit_points,0);
-  const result={items:[{...saved,quantity:2,reason:'Pe�a n�o entregue'},{...recycled,quantity:0,reason:'Material n�o aceito'}],reason:'Confer�ncia parcial'};
+  const result={items:[{...saved,quantity:2,reason:'Peça não entregue'},{...recycled,quantity:0,reason:'Material não aceito'}],reason:'Conferência parcial'};
   assert.deepEqual(v4.finalizeInspection(inspector,donation.protocol,result),{result:'partial',awarded:40});
   assert.throws(()=>v4.finalizeInspection(inspector,donation.protocol,result),{status:409});
   assert.equal(repo.dashboard(donor).overview.balance,40);
   assert.equal(repo.dashboard(donor).ledger.length,1);
-  v4.openDispute(donor,id,'Conferir diverg�ncia');
+  v4.openDispute(donor,id,'Conferir divergência');
   const [dispute]=v4.operationsAdmin(root).disputes;
-  v4.resolveDispute(root,dispute.id,'dismissed','Decis�o revisada');
+  v4.resolveDispute(root,dispute.id,'dismissed','Decisão revisada');
   assert.equal(v4.donationDetail(donor,repo.donation(id,donor)).dispute.status,'dismissed');
   v4.saveOperations(root,'member',{user_id:inspector.id,point:'ponto-1',role:'inspector',active:'0'});
   assert.throws(()=>v4.findInspection(inspector,donation.protocol),{status:404});
 });
-test('V4 menu e doa��o real funcionam pelo HTTP e usam CSRF',async t=>{
+test('V4 menu e doação real funcionam pelo HTTP e usam CSRF',async t=>{
   const {repo,credentials}=await fixture(t);
   const handler=createHandler(repo);
   const get=await handler(new Request('http://localhost/doar',{headers:{Cookie:'mb_access='+credentials.access}}));
@@ -80,13 +80,13 @@ test('V4 menu e doa��o real funcionam pelo HTTP e usam CSRF',async t=>{
   assert.equal(post.headers.get('location'),'/doacoes/'+id+'?status=registrada');
   assert.equal((await handler(new Request('http://localhost/fiscal',{headers:{Cookie:'mb_access='+credentials.access}}))).status,403);
 });
-test('V4 log�stica impede duplicidade de retirada e lote e contabiliza peso efetivamente recebido',async t=>{
+test('V4 logística impede duplicidade de retirada e lote e contabiliza peso efetivamente recebido',async t=>{
   const {repo,v4,root,inspector,outsider,operator}=await fixture(t);
   const l=v4.logisticsModule;
   const collector=l.saveLogistics(root,'collector',{point:'ponto-1',name:'Coletor de teste',modality:'recycling',capacity:'100',unit:'l',threshold:'75',state:'active'});
   assert.throws(()=>l.saveLogistics(outsider,'occupancy',{id:collector,percent:'75'}),{status:404});
   l.saveLogistics(inspector,'occupancy',{id:collector,percent:'90'});
-  l.saveLogistics(inspector,'pickup',{id:collector,priority:'urgent',reason:'Coletor pr�ximo do limite'});
+  l.saveLogistics(inspector,'pickup',{id:collector,priority:'urgent',reason:'Coletor próximo do limite'});
   assert.throws(()=>l.saveLogistics(inspector,'pickup',{id:collector,priority:'urgent',reason:'Reenvio'}),{status:409});
   assert.equal(l.logistics(inspector).collectors[0].occupancy,90);
   assert.ok(repo.notifications(root).some(row=>row.title==='Nova retirada solicitada'));
@@ -96,15 +96,15 @@ test('V4 log�stica impede duplicidade de retirada e lote e contabiliza peso ef
   l.saveLogistics(operator,'movement',{id:pickup.id,state:'collecting'});
   l.saveLogistics(operator,'movement',{id:pickup.id,state:'collected',percent:'10'});
   assert.equal(l.logistics(inspector).collectors[0].occupancy,10);
-  const destination=l.saveLogistics(root,'destination',{name:'Recicladora fict�cia',type:'recycler',criteria:'Tecidos secos',active:'1',recycling:'1'});
+  const destination=l.saveLogistics(root,'destination',{name:'Recicladora fictícia',type:'recycler',criteria:'Tecidos secos',active:'1',recycling:'1'});
   const load={pickups:pickup.id,destination,gross:'10000',tare:'1000',pieces:'20'};
   const batch=l.saveLogistics(operator,'batch',load);
   assert.throws(()=>l.saveLogistics(operator,'batch',load),{status:409});
   l.saveLogistics(operator,'batch_status',{id:batch,state:'transit'});
-  l.saveLogistics(operator,'batch_status',{id:batch,state:'delivered',grams:'8700',pieces:'19',proof:'Recibo fict�cio'});
+  l.saveLogistics(operator,'batch_status',{id:batch,state:'delivered',grams:'8700',pieces:'19',proof:'Recibo fictício'});
   assert.equal(l.logistics(root).batches[0].delivered_g,8700);
 });
-test('V4 parceiro, voucher e faturamento usam vers�es, taxa fixa at�mica e Pix parcial',async t=>{
+test('V4 parceiro, voucher e faturamento usam versões, taxa fixa atômica e Pix parcial',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'moda-v4-test-'));
   const path=join(dir,'fixtures.sqlite');
   const {repo,v4,root,donor,credentials,inspector,outsider,partner}=await fixture(t,path);
@@ -112,18 +112,18 @@ test('V4 parceiro, voucher e faturamento usam vers�es, taxa fixa at�mica e P
   const c=v4.commerceModule;
   const id=v4.createDonation(donor,{id:uid(),point:'ponto-1',campaign:null,items:[{...saved,quantity:10}]});
   v4.finalizeInspection(inspector,repo.donation(id,donor).protocol,{items:[{...saved,quantity:10}]});
-  const merchant=c.saveCommerce(partner,'merchant',{name:'Loja fict�cia',legal_name:'Empresa fict�cia',document:'12345678000100',
+  const merchant=c.saveCommerce(partner,'merchant',{name:'Loja fictícia',legal_name:'Empresa fictícia',document:'12345678000100',
     contact:'contato@example.test',city:'Barueri',region:'SP',terms:'Acordo somente para teste'});
   assert.throws(()=>c.saveCommerce(partner,'store',{merchant}),{status:409});
-  c.saveCommerce(root,'merchant_status',{id:merchant,state:'approved',reason:'Aprova��o fict�cia'});
-  const store=c.saveCommerce(partner,'store',{merchant,name:'Unidade fict�cia',city:'Barueri',region:'SP',address:'Rua de teste',cep:'06400000',active:'1'});
+  c.saveCommerce(root,'merchant_status',{id:merchant,state:'approved',reason:'Aprovação fictícia'});
+  const store=c.saveCommerce(partner,'store',{merchant,name:'Unidade fictícia',city:'Barueri',region:'SP',address:'Rua de teste',cep:'06400000',active:'1'});
   c.saveCommerce(partner,'store_member',{store,user_id:inspector.id,active:'1'});
-  const offer={store,name:'Benef�cio fict�cio',description:'Demonstra��o de teste',category:'Vestu�rio',terms:'Condi��o fict�cia',
+  const offer={store,name:'Benefício fictício',description:'Demonstração de teste',category:'Vestuário',terms:'Condição fictícia',
     starts:businessDay(),expires:plusDays(businessDay(),30),cost:'60',stock:'3',validity:'7',per_user:'3',refundable:'1'};
   const offerId=c.saveCommerce(partner,'offer',offer);
   const [version]=c.partners(root).offers;
-  c.saveCommerce(root,'offer_status',{id:version.id,state:'approved',reason:'Modera��o fict�cia'});
-  c.saveFinance(root,'fee',{scope:'platform',amount:'2,15',starts:businessDay(),terms:'Valor fict�cio usado no teste'});
+  c.saveCommerce(root,'offer_status',{id:version.id,state:'approved',reason:'Moderação fictícia'});
+  c.saveFinance(root,'fee',{scope:'platform',amount:'2,15',starts:businessDay(),terms:'Valor fictício usado no teste'});
   const request=uid();
   assert.throws(()=>c.redeemOffer(donor,version.id,request),{status:409});
   const [fee]=c.partners(partner).fees;
@@ -141,9 +141,9 @@ test('V4 parceiro, voucher e faturamento usam vers�es, taxa fixa at�mica e P
   assert.throws(()=>c.financeView(inspector),{status:403});
   const code=c.walletVoucher(donor,voucher).code;
   c.saveFinance(root,'deactivate_fee',{id:fee.id});
-  c.saveCommerce(partner,'offer',{...offer,id:offerId,name:'Revis�o da oferta fict�cia'});
+  c.saveCommerce(partner,'offer',{...offer,id:offerId,name:'Revisão da oferta fictícia'});
   const revised=c.partners(root).offers.find(row=>row.status==='review');
-  c.saveCommerce(root,'offer_status',{id:revised.id,state:'approved',reason:'Revis�o moderada'});
+  c.saveCommerce(root,'offer_status',{id:revised.id,state:'approved',reason:'Revisão moderada'});
   assert.throws(()=>c.checkVoucher(outsider,code),{status:403});
   assert.equal(c.checkVoucher(inspector,code).label,offer.name);
   c.useVoucher(inspector,code);
@@ -164,7 +164,7 @@ test('V4 parceiro, voucher e faturamento usam vers�es, taxa fixa at�mica e P
   assert.equal(c.financeView(partner).invoices[0].paid_cents,215);
   assert.equal(c.marketplace(donor,{}).items.length,0);
   assert.throws(()=>c.redeemOffer(donor,revised.id,uid()),{status:409});
-  c.saveFinance(root,'fee',{scope:'merchant',target:merchant,amount:'0',starts:businessDay(),terms:'Isen��o autorizada para teste'});
+  c.saveFinance(root,'fee',{scope:'merchant',target:merchant,amount:'0',starts:businessDay(),terms:'Isenção autorizada para teste'});
   c.saveCommerce(partner,'fee_accept',{merchant,id:c.partners(partner).fees[0].id});
   const refundable=c.redeemOffer(donor,revised.id,uid());
   c.cancelVoucher(donor,refundable);

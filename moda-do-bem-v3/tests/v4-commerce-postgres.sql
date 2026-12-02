@@ -38,7 +38,7 @@ begin
    raise check_violation;
  exception when raise_exception then null;
  end;
- if (public.moda_v4_commerce('finance','{}')->'charges'->0->>'cents')::int<>150 then raise exception 'Comiss�o incorreta'; end if;
+ if (public.moda_v4_commerce('finance','{}')->'charges'->0->>'cents')::int<>150 then raise exception 'Comissão incorreta'; end if;
  update moda_private.v4_charges set business_on=(today-interval '1 month')::date::text where voucher=ticket;
  perform set_config('request.jwt.claims',(select jsonb_build_object('sub',manager,'session_id',id,'role','authenticated')::text from auth.sessions where user_id=manager),true);
  inv_id:=public.moda_v4_commerce('saveFinance',jsonb_build_object('kind','close','data',jsonb_build_object('merchant',shop,'month',to_char(today-interval '1 month','YYYY-MM'),'due',today+7)))#>>'{}';

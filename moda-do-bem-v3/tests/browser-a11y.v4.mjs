@@ -8,7 +8,7 @@ let browser;
 try {
   for(let i=0;i<50;i++) {
     if(await fetch(origin+'/healthz').then(r=>r.ok).catch(()=>false))break;
-    if(i===49||server.exitCode!==null)throw Error('Servidor local indispon�vel');
+    if(i===49||server.exitCode!==null)throw Error('Servidor local indisponível');
     await wait(200);
   }
   browser=await chromium.launch(process.env.MB_CHROME_CHANNEL?{channel:process.env.MB_CHROME_CHANNEL}:{});
@@ -28,7 +28,7 @@ try {
     await page.waitForURL(origin+'/conta');
     for(const route of routes) {
       const response=await page.goto(origin+route);
-      if(!response?.ok()||page.url()!==origin+route)throw Error('Rota indispon�vel: '+route);
+      if(!response?.ok()||page.url()!==origin+route)throw Error('Rota indisponível: '+route);
       await page.addScriptTag({content:axe.source});
       const result=await page.evaluate(()=>window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));
       const violations=result.violations.map(issue=>({id:issue.id,impact:issue.impact,nodes:issue.nodes.map(node=>node.target)}));

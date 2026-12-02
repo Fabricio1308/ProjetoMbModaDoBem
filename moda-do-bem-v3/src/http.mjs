@@ -27,7 +27,7 @@ const common = {
 const types={ '.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml',
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp' };
 const publicTitles={
-  '/':'In�cio','/sobre':'Sobre n�s','/novidades':'Novidades','/pontuacao':'Pontua��o',
+  '/':'Início','/sobre':'Sobre nós','/novidades':'Novidades','/pontuacao':'Pontuação',
   '/campanhas':'Campanhas','/ajuda':'Central de ajuda','/pontos-de-coleta':'Pontos de coleta','/termos':'Termos de uso','/privacidade':'Privacidade'
 };
 const alias={
@@ -38,18 +38,18 @@ const alias={
 };
 const titles={
   ...publicTitles,'/cadastro':'Cadastro','/entrar':'Entrar','/recuperar':'Recuperar senha','/redefinir':'Redefinir senha',
-  '/auth/confirmar':'Confirmar e-mail','/conta':'Minha conta','/doar':'Cadastrar doa��o','/perfil':'Meu perfil',
-  '/recompensas':'Recompensas','/conquistas':'Conquistas','/conquistas/certificado':'Certificado de participa��o','/notificacoes':'Notifica��es','/admin':'Administra��o'
+  '/auth/confirmar':'Confirmar e-mail','/conta':'Minha conta','/doar':'Cadastrar doação','/perfil':'Meu perfil',
+  '/recompensas':'Recompensas','/conquistas':'Conquistas','/conquistas/certificado':'Certificado de participação','/notificacoes':'Notificações','/admin':'Administração'
 };
 const authPaths=new Set(['/entrar','/cadastro','/recuperar','/reenviar-confirmacao','/auth/confirmar']);
 const codeRoutes=new Map([['/verificar-email','signup'],['/recuperar/codigo','recovery']]);
 const notices={
-  criada:'Sua conta foi criada.',confirme:'Se o e-mail puder ser cadastrado, voc� receber� as instru��es de confirma��o.',
-  conta:'E-mail confirmado. Sua conta est� pronta.',recuperacao:'Se houver uma conta eleg�vel, enviaremos as instru��es para o e-mail informado.',
-  redefinida:'Senha redefinida. Entre novamente.',cancelada:'Doa��o cancelada.',registrada:'Doa��o registrada.',
-  perfil:'Perfil atualizado. Altera��es de e-mail podem exigir confirma��o.',foto:'Foto salva.',senha:'Senha alterada.',
-  resgate:'Resgate solicitado. Acompanhe a emiss�o na sua conta.',analise:'Doa��o atualizada.',catalogo:'Registro salvo.',
-  vale:'Voucher atualizado.',permissao:'Permiss�o atualizada.',excluida:'Sua conta foi exclu�da.'
+  criada:'Sua conta foi criada.',confirme:'Se o e-mail puder ser cadastrado, você receberá as instruções de confirmação.',
+  conta:'E-mail confirmado. Sua conta está pronta.',recuperacao:'Se houver uma conta elegível, enviaremos as instruções para o e-mail informado.',
+  redefinida:'Senha redefinida. Entre novamente.',cancelada:'Doação cancelada.',registrada:'Doação registrada.',
+  perfil:'Perfil atualizado. Alterações de e-mail podem exigir confirmação.',foto:'Foto salva.',senha:'Senha alterada.',
+  resgate:'Resgate solicitado. Acompanhe a emissão na sua conta.',analise:'Doação atualizada.',catalogo:'Registro salvo.',
+  vale:'Voucher atualizado.',permissao:'Permissão atualizada.',excluida:'Sua conta foi excluída.'
 };
 const parseCookies=header=>{
   const values={};
@@ -61,17 +61,17 @@ const parseCookies=header=>{
 };
 const constant=(a,b)=>typeof a==='string' && typeof b==='string' && a.length===b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const publicId=value=>{
-  assert(identifier(value),'Registro n�o encontrado.',404);
+  assert(identifier(value),'Registro não encontrado.',404);
   return value.toLowerCase();
 };
 async function payload(request, upload) {
   const type=request.headers.get('content-type')??'';
   const multipart=type.startsWith('multipart/form-data;');
-  assert(multipart&&upload || type.startsWith('application/x-www-form-urlencoded'), 'Formato de formul�rio inv�lido.',415);
+  assert(multipart&&upload || type.startsWith('application/x-www-form-urlencoded'), 'Formato de formulário inválido.',415);
   const limit=multipart?maxImage+16384:16384;
   if (Number(request.headers.get('content-length'))>limit) {
     request.body?.cancel().catch(()=>{});
-    throw new AppError('O arquivo ou formul�rio excede o limite.',413);
+    throw new AppError('O arquivo ou formulário excede o limite.',413);
   }
   const parts=[];
   let total=0;
@@ -82,7 +82,7 @@ async function payload(request, upload) {
         const {done,value}=await reader.read();
         if (done) break;
         total+=value.length;
-        assert(total<=limit,'O arquivo ou formul�rio excede o limite.',413);
+        assert(total<=limit,'O arquivo ou formulário excede o limite.',413);
         parts.push(value);
       }
     } catch (error) {
@@ -95,7 +95,7 @@ async function payload(request, upload) {
   try {
     return Object.fromEntries(await new Request('http://localhost/',{ method:'POST',headers:{'content-type':type},body:Buffer.concat(parts) }).formData());
   } catch {
-    throw new AppError('Formul�rio inv�lido.');
+    throw new AppError('Formulário inválido.');
   }
 }
 async function photo(data,required=false) {
@@ -103,7 +103,7 @@ async function photo(data,required=false) {
     assert(!required,'Selecione uma imagem JPEG ou PNG.');
     return null;
   }
-  assert(data.photo.size<=maxImage,'Selecione uma imagem de at� 1 MB.',413);
+  assert(data.photo.size<=maxImage,'Selecione uma imagem de até 1 MB.',413);
   return imageFile(Buffer.from(await data.photo.arrayBuffer()));
 }
 function searchFilters(url) {
@@ -115,14 +115,14 @@ function searchFilters(url) {
   const since=/^\d{4}-\d{2}-\d{2}$/.test(date)&&new Date(date).toJSON()?.slice(0,10)===date?date:'';
   return { page, offset:(page-1)*25,status,since,protocol:text(url.searchParams.get('protocol'),25).toUpperCase() };
 }
-const pdfNote='Confira as informa��es antes de levar as pe�as at� o local de entrega.';
+const pdfNote='Confira as informações antes de levar as peças até o local de entrega.';
 function csv(data) {
   const cell=value=>{
     let s=String(value??'');
     if (/^[=+\-@\t\r\n]/.test(s)) s="'"+s;
     return '"'+s.replaceAll('"','""')+'"';
   };
-  const rows=[['Protocolo','Categoria','Estado da pe�a','Quantidade','Status','Pontos creditados','Data'],
+  const rows=[['Protocolo','Categoria','Estado da peça','Quantidade','Status','Pontos creditados','Data'],
     ...data.map(row=>[row.protocol,row.category,row.condition,row.quantity,stages[row.status],row.awarded,v.date(row.created_at)])];
   return '\uFEFF'+rows.map(row=>row.map(cell).join(';')).join('\r\n');
 }
@@ -173,8 +173,8 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       response(v.layout(title,body,{ path,user,csrf,origin:siteOrigin,message,error,achievements:repo.supportsAchievements,v4:Boolean(v4),portals,logistics:Boolean(logistics),commerce:Boolean(commerce) }),'text/html; charset=utf-8',status);
     const timeout=()=>repo.rate(digest(path+'\0'+remote),15);
     const needLogin=()=>assert(user,'Entre na sua conta para continuar.',401);
-    const needTeam=()=>assert(staff(user?.role),'Esta p�gina � reservada � equipe.',403);
-    const needManager=()=>assert(admin(user?.role),'Permiss�o administrativa necess�ria.',403);
+    const needTeam=()=>assert(staff(user?.role),'Esta página é reservada à equipe.',403);
+    const needManager=()=>assert(admin(user?.role),'Permissão administrativa necessária.',403);
     const recoveryMarker=flow?.open(cookies.mb_recovery,csrf);
     const verifiedRecovery=()=>session.access && constant(flow
       ? (recoveryMarker?.kind==='reset'?recoveryMarker.proof:null)
@@ -189,7 +189,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
     const donationPath=/^\/doacoes\/([0-9a-f-]+)(?:\/(qr|imagem|cancelar|contestar))?$/i.exec(path);
 
     try {
-      assert(['GET','POST','HEAD'].includes(method),'M�todo n�o permitido.',405);
+      assert(['GET','POST','HEAD'].includes(method),'Método não permitido.',405);
       if (method!=='POST') {
         if (Object.hasOwn(alias,path)) return redirect(alias[path],308);
         if (path==='/healthz') return response(JSON.stringify({status:'ok'}),'application/json');
@@ -201,7 +201,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           Object.keys(publicTitles).map(p=>'<url><loc>'+v.h(origin+p)+'</loc></url>').join('')+'</urlset>','application/xml; charset=utf-8');
         if (path.startsWith('/static/')) {
           const name=path.slice(8);
-          assert((await assetNames).has(name)&&Object.hasOwn(types,extname(name)),'Arquivo n�o encontrado.',404);
+          assert((await assetNames).has(name)&&Object.hasOwn(types,extname(name)),'Arquivo não encontrado.',404);
           headers.set('Cache-Control','public, max-age=3600');
           return response(await readFile(new URL(name,staticRoot)),types[extname(name)]);
         }
@@ -210,10 +210,10 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       if (csrf!==cookies.mb_csrf) pushCookie('mb_csrf',csrf,7*DAY);
       if (method==='POST') {
         const refer=request.headers.get('origin');
-        assert((!refer || refer===origin || refer===url.origin)&&request.headers.get('sec-fetch-site')!=='cross-site','Origem do formul�rio inv�lida.',403);
+        assert((!refer || refer===origin || refer===url.origin)&&request.headers.get('sec-fetch-site')!=='cross-site','Origem do formulário inválida.',403);
         form=await payload(request,path==='/doar'||path==='/avatar');
         assert(csrfPattern.test(cookies.mb_csrf??'')&&csrfPattern.test(form.csrf??'')&&constant(cookies.mb_csrf,form.csrf),
-          'Formul�rio expirado. Atualize a p�gina e tente novamente.',403);
+          'Formulário expirado. Atualize a página e tente novamente.',403);
       }
       if (session.access) user=await repo.session(session);
       if (!user && session.refresh && repo.refresh) {
@@ -242,7 +242,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       if (method==='POST') {
         if (path==='/cadastro') {
           await timeout();
-          assert(form.terms==='1' && form.privacy==='1','Confirme os termos e a pol�tica de privacidade.');
+          assert(form.terms==='1' && form.privacy==='1','Confirme os termos e a política de privacidade.');
           const email=emailField(form.email);
           const data={name:nameField(form.name),email,password:matchingPassword(form),callback};
           let result;
@@ -262,7 +262,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         }
         if (path==='/entrar') {
           await timeout();
-          assert(typeof form.password==='string'&&form.password.length<=128,'E-mail ou senha inv�lidos.',401);
+          assert(typeof form.password==='string'&&form.password.length<=128,'E-mail ou senha inválidos.',401);
           const result=await repo.signin({ email:emailField(form.email),password:form.password });
           if (session.access) await repo.signout(session);
           saveSession(result);
@@ -273,7 +273,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           await timeout();
           const email=emailField(form.email);
           const recovery=path==='/recuperar';
-          assert(recovery?cloud:flow,'Esta op��o est� indispon�vel.',404);
+          assert(recovery?cloud:flow,'Esta opção está indisponível.',404);
           if (recovery) await repo.recover(email,callback);
           else await repo.sendSignupCode(email,callback);
           if (!flow) return redirect('/entrar?status=recuperacao');
@@ -305,7 +305,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           await timeout();
           const hash=text(form.token_hash,250);
           const type=text(form.type,30);
-          assert(/^[a-z0-9_-]{20,250}$/i.test(hash)&&['email','signup','recovery','email_change'].includes(type),'Link inv�lido.',400);
+          assert(/^[a-z0-9_-]{20,250}$/i.test(hash)&&['email','signup','recovery','email_change'].includes(type),'Link inválido.',400);
           const result=await repo.verify(hash,type);
           if (session.access && session.access!==result.access) await repo.signout(session);
           if (type==='recovery') return startReset(result);
@@ -315,7 +315,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         }
         if (path==='/redefinir') {
           needLogin();
-          assert(cloud&&verifiedRecovery(),'Solicite um link v�lido para redefinir a senha.',403);
+          assert(cloud&&verifiedRecovery(),'Solicite um link válido para redefinir a senha.',403);
           await repo.resetPassword(user,matchingPassword(form));
           clearSession();
           return redirect('/entrar?status=redefinida');
@@ -339,7 +339,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             saveSession(await repo.changePassword(user,{ current:form.current,password:passwordField(form.password) }));
             return redirect('/perfil?status=senha');
           case '/perfil/excluir':
-            assert(form.confirm==='1','Confirme a exclus�o da conta.');
+            assert(form.confirm==='1','Confirme a exclusão da conta.');
             await timeout();
             await repo.deleteAccount(user,{ password:form.password });
             clearSession();
@@ -358,17 +358,17 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             return redirect('/doacoes/'+id+'?status=registrada');
           }
           case '/doar/favorito':
-            assert(v4,'P�gina n�o encontrada.',404);
+            assert(v4,'Página não encontrada.',404);
             await v4.favoritePoint(user,text(form.point,80),form.active==='1');
             return redirect('/doar');
           case '/fiscal': {
-            assert(v4,'P�gina n�o encontrada.',404);
+            assert(v4,'Página não encontrada.',404);
             await timeout();
             const data=await v4.findInspection(user,codeInput(form.code,'MDB'));
             return render(pilot.reviewPage(data,(await repo.catalog()).categories,csrf),200,'',false,'Conferir entrega');
           }
           case '/fiscal/finalizar': {
-            assert(v4,'P�gina n�o encontrada.',404);
+            assert(v4,'Página não encontrada.',404);
             await timeout();
             const code=codeInput(form.code,'MDB');
             const data=await v4.findInspection(user,code);
@@ -376,42 +376,42 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             return redirect('/fiscal?status=analise');
           }
           case '/logistica':
-            assert(logistics,'P�gina n�o encontrada.',404);
+            assert(logistics,'Página não encontrada.',404);
             await logistics.saveLogistics(user,text(form.kind,30),form);
             return redirect('/logistica?status=catalogo');
           case '/partners':
-            assert(commerce,'P�gina n�o encontrada.',404);
+            assert(commerce,'Página não encontrada.',404);
             await commerce.saveCommerce(user,text(form.kind,30),form);
             return redirect('/partners?status=catalogo');
           case '/partners/validar': {
-            assert(commerce,'P�gina n�o encontrada.',404);
+            assert(commerce,'Página não encontrada.',404);
             await timeout();
             const code=codeInput(form.code,'VCH');
-            return render(commercial.validationPage(csrf,await commerce.checkVoucher(user,code),code),200,'',false,'Resultado da valida��o');
+            return render(commercial.validationPage(csrf,await commerce.checkVoucher(user,code),code),200,'',false,'Resultado da validação');
           }
           case '/partners/utilizar':
-            assert(commerce,'P�gina n�o encontrada.',404);
+            assert(commerce,'Página não encontrada.',404);
             await timeout();
             await commerce.useVoucher(user,codeInput(form.code,'VCH'));
             return redirect('/partners/validar?status=vale');
           case '/beneficios':
-            assert(commerce,'P�gina n�o encontrada.',404);
+            assert(commerce,'Página não encontrada.',404);
             await commerce.redeemOffer(user,publicId(form.version),publicId(form.request));
             return redirect('/carteira?status=vale');
           case '/carteira/cancelar':
-            assert(commerce,'P�gina n�o encontrada.',404);
+            assert(commerce,'Página não encontrada.',404);
             await commerce.cancelVoucher(user,publicId(form.id));
             return redirect('/carteira?status=vale');
           case '/financeiro':
-            assert(commerce,'P�gina n�o encontrada.',404);
+            assert(commerce,'Página não encontrada.',404);
             await commerce.saveFinance(user,text(form.kind,30),form);
             return redirect('/financeiro?status=catalogo');
           case '/admin/operacao':
-            assert(v4,'P�gina n�o encontrada.',404);
+            assert(v4,'Página não encontrada.',404);
             await v4.saveOperations(user,text(form.kind,30),form);
             return redirect('/admin/operacao?status=catalogo');
           case '/admin/operacao/contestacao':
-            assert(v4,'P�gina n�o encontrada.',404);
+            assert(v4,'Página não encontrada.',404);
             await v4.resolveDispute(user,publicId(form.id),form.outcome,form.reason);
             return redirect('/admin/operacao?status=analise');
           case '/recompensas':
@@ -422,7 +422,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             return redirect('/notificacoes');
           case '/admin/doacao': {
             const target=text(form.target,12);
-            assert(['received','reviewing','approved','rejected'].includes(target),'Status inv�lido.');
+            assert(['received','reviewing','approved','rejected'].includes(target),'Status inválido.');
             await repo.transition(user,publicId(form.id),target,text(form.reason,300),target==='approved'?donationInput(form):null);
             return redirect('/admin?secao=doacoes&status=analise');
           }
@@ -438,14 +438,14 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             const code=text(form.code,100);
             const use=form.use==='1';
             const expires=text(form.expires,12)||null;
-            assert(use||code,'Informe o c�digo emitido pelo parceiro.');
-            assert(!expires||(/^\d{4}-\d{2}-\d{2}$/.test(expires)&&new Date(expires).toJSON()?.slice(0,10)===expires&&expires>=today()),'Informe um vencimento v�lido.');
+            assert(use||code,'Informe o código emitido pelo parceiro.');
+            assert(!expires||(/^\d{4}-\d{2}-\d{2}$/.test(expires)&&new Date(expires).toJSON()?.slice(0,10)===expires&&expires>=today()),'Informe um vencimento válido.');
             await repo.voucher(user,publicId(form.id),{ use,code,expires });
             return redirect('/admin?secao=vouchers&status=vale');
           }
           case '/admin/permissao': {
             const role=text(form.role,20);
-            assert(Object.hasOwn(roles,role),'Perfil inv�lido.');
+            assert(Object.hasOwn(roles,role),'Perfil inválido.');
             await repo.setRole(user,publicId(form.id),role);
             return redirect('/admin?secao=usuarios&status=permissao');
           }
@@ -460,7 +460,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
               await repo.transition(user,id,'cancelled','',null);
               return redirect('/doacoes/'+id+'?status=cancelada');
             }
-            throw new AppError('P�gina n�o encontrada.',404);
+            throw new AppError('Página não encontrada.',404);
         }
       }
 
@@ -474,65 +474,65 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         return show(codePage(pending,csrf,flow.digits,flow.wait(pending)));
       }
       if (authPaths.has(path) && path!=='/auth/confirmar') {
-        if (path==='/reenviar-confirmacao') assert(flow,'Esta op��o est� indispon�vel.',404);
-        if (path==='/recuperar') assert(cloud,'Recupera��o por e-mail indispon�vel no modo local.',503);
+        if (path==='/reenviar-confirmacao') assert(flow,'Esta opção está indisponível.',404);
+        if (path==='/recuperar') assert(cloud,'Recuperação por e-mail indisponível no modo local.',503);
         return user?redirect(destination):show(authPage(path,csrf,{},cloudOptions));
       }
       switch (path) {
         case '/boas-vindas':
           return show(v.welcome(user,csrf,await repo.onboarding?.(user)));
         case '/auth/confirmar': {
-          assert(cloud,'Confirma��o por e-mail indispon�vel no modo local.',503);
+          assert(cloud,'Confirmação por e-mail indisponível no modo local.',503);
           headers.set('Referrer-Policy','no-referrer');
           const type=text(url.searchParams.get('type'),30);
           const hash=text(url.searchParams.get('token_hash'),250);
-          assert(hash&&['email','signup','recovery','email_change'].includes(type),'Link de confirma��o inv�lido.',400);
+          assert(hash&&['email','signup','recovery','email_change'].includes(type),'Link de confirmação inválido.',400);
           return show(v.page(type==='recovery'?'Recuperar acesso':'Confirmar e-mail','<div class="card">'+
             v.form(path,csrf,v.hidden('token_hash',hash)+v.hidden('type',type),'Confirmar e continuar')+'</div>','',true));
         }
         case '/redefinir':
-          assert(cloud&&user&&verifiedRecovery(),'Solicite um link v�lido para redefinir a senha.',403);
+          assert(cloud&&user&&verifiedRecovery(),'Solicite um link válido para redefinir a senha.',403);
           return show(authPage(path,csrf,{},cloudOptions));
         case '/fiscal':
-          assert(v4,'P�gina n�o encontrada.',404);
+          assert(v4,'Página não encontrada.',404);
           return render(pilot.fiscalPage(await v4.inspectionQueue(user),csrf,portals),200,notice,false,'Moda do Bem Fiscal');
         case '/logistica': {
-          assert(logistics,'P�gina n�o encontrada.',404);
+          assert(logistics,'Página não encontrada.',404);
           const filters={region:text(url.searchParams.get('regiao'),80),school:text(url.searchParams.get('escola'),80),
             modality:text(url.searchParams.get('modalidade'),15),priority:text(url.searchParams.get('prioridade'),15)};
-          return render(logisticsView.logisticsPage(await logistics.logistics(user,filters),portals,user,csrf,filters),200,notice,false,'Moda do Bem Log�stica');
+          return render(logisticsView.logisticsPage(await logistics.logistics(user,filters),portals,user,csrf,filters),200,notice,false,'Moda do Bem Logística');
         }
         case '/partners':
-          assert(commerce,'P�gina n�o encontrada.',404);
+          assert(commerce,'Página não encontrada.',404);
           return render(commercial.partnersPage(await commerce.partners(user),csrf),200,notice,false,'Moda do Bem Partners');
         case '/partners/validar':
-          assert(commerce,'P�gina n�o encontrada.',404);
-          assert(portals.some(row=>['merchant','store_staff'].includes(row.role)),'V�nculo comercial necess�rio.',403);
+          assert(commerce,'Página não encontrada.',404);
+          assert(portals.some(row=>['merchant','store_staff'].includes(row.role)),'Vínculo comercial necessário.',403);
           return render(commercial.validationPage(csrf),200,notice,false,'Validar voucher');
         case '/beneficios':
           return redirect('/recompensas'+url.search);
         case '/carteira':
-          assert(commerce,'P�gina n�o encontrada.',404);
+          assert(commerce,'Página não encontrada.',404);
           return render(commercial.walletPage(await commerce.wallet(user),csrf),200,notice,false,'Carteira de vouchers');
         case '/financeiro':
-          assert(commerce,'P�gina n�o encontrada.',404);
+          assert(commerce,'Página não encontrada.',404);
           return render(commercial.financePage(await commerce.financeView(user),csrf),200,notice,false,'Financeiro');
         case '/financeiro/exportar': {
-          assert(commerce,'P�gina n�o encontrada.',404);
+          assert(commerce,'Página não encontrada.',404);
           const {charges}=await commerce.financeView(user);
           const cell=value=>{
             let field=String(value??'');
             if(/^[=+\-@\t\r\n]/.test(field))field="'"+field;
             return '"'+field.replaceAll('"','""')+'"';
           };
-          const rows=[['Data','Voucher','Oferta','Unidade','Centavos','Tipo','Cobran�a'],
+          const rows=[['Data','Voucher','Oferta','Unidade','Centavos','Tipo','Cobrança'],
             ...charges.map(row=>[row.business_on,row.voucher,row.label,row.location,row.cents,row.kind,row.invoice])];
           headers.set('Content-Disposition','attachment; filename="moda-do-bem-financeiro.csv"');
           return response('\uFEFF'+rows.map(row=>row.map(cell).join(';')).join('\r\n'),'text/csv; charset=utf-8');
         }
         case '/admin/operacao':
-          assert(v4,'P�gina n�o encontrada.',404);
-          return render(pilot.opsAdmin(await v4.operationsAdmin(user),(await repo.catalog()).categories,csrf),200,notice,false,'Opera��o dos pontos');
+          assert(v4,'Página não encontrada.',404);
+          return render(pilot.opsAdmin(await v4.operationsAdmin(user),(await repo.catalog()).categories,csrf),200,notice,false,'Operação dos pontos');
         case '/doar':
           if(v4) return show(pilot.multiDonation(await v4.donationOptions(user),csrf,uid(),text(url.searchParams.get('campanha'),80)));
           return show(v.donationPage(await repo.catalog(),csrf,uid(),{ campaign:text(url.searchParams.get('campanha'),80) }));
@@ -552,7 +552,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         case '/perfil':
           return show(v.profilePage(user,csrf,cloud,repo.canDelete!==false));
         case '/avatar': {
-          assert(user.avatar_key,'Foto n�o encontrada.',404);
+          assert(user.avatar_key,'Foto não encontrada.',404);
           const file=await repo.image(user,user.avatar_key);
           return response(file.bytes,file.type);
         }
@@ -560,18 +560,18 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           return show(v.notificationsPage(await repo.notifications(user),csrf,url.searchParams.get('filtro')));
         case '/conquistas':
         case '/conquistas/certificado': {
-          assert(repo.supportsAchievements,'As conquistas ainda n�o est�o dispon�veis neste ambiente.',404);
+          assert(repo.supportsAchievements,'As conquistas ainda não estão disponíveis neste ambiente.',404);
           const badges=calculateAchievements(await repo.achievementEvents(user));
           if(path==='/conquistas')return show(v.achievementPage(badges));
           const first=badges.find(badge=>badge.id==='first' && badge.unlockedAt);
-          assert(first,'O comprovante fica dispon�vel ap�s a primeira doa��o aprovada.',404);
+          assert(first,'O comprovante fica disponível após a primeira doação aprovada.',404);
           return show(v.certificate(user,first.unlockedAt));
         }
         case '/admin': {
           const sub=text(url.searchParams.get('secao'),25)||'visao';
           if (!['doacoes','visao'].includes(sub)) needManager();
-          if (sub==='usuarios') assert(user.role==='superadmin','Permiss�o necess�ria.',403);
-          assert(Object.hasOwn(documents,sub)||['visao','doacoes','vouchers','auditoria','usuarios'].includes(sub),'Se��o n�o encontrada.',404);
+          if (sub==='usuarios') assert(user.role==='superadmin','Permissão necessária.',403);
+          assert(Object.hasOwn(documents,sub)||['visao','doacoes','vouchers','auditoria','usuarios'].includes(sub),'Seção não encontrada.',404);
           const filter=searchFilters(url);
           const [data,catalog]=await Promise.all([repo.adminView(user,filter),repo.catalog()]);
           return show(v.adminPage(user,data,csrf,{...filter,catalog},sub));
@@ -584,11 +584,11 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         default: {
           const voucherQr=/^\/carteira\/([a-f0-9-]+)\/qr$/i.exec(path);
           if(voucherQr&&commerce) return response(qrSvg((await commerce.walletVoucher(user,publicId(voucherQr[1]))).code),'image/svg+xml');
-          assert(donationPath&&!['cancelar','contestar'].includes(donationPath[2]),'P�gina n�o encontrada.',404);
+          assert(donationPath&&!['cancelar','contestar'].includes(donationPath[2]),'Página não encontrada.',404);
           const row=await repo.donation(publicId(donationPath[1]),user);
           if (donationPath[2]==='qr') return response(qrSvg(row.protocol),'image/svg+xml');
           if (donationPath[2]==='imagem') {
-            assert(row.image_key,'Foto n�o encontrada.',404);
+            assert(row.image_key,'Foto não encontrada.',404);
             const file=await repo.image(user,row.image_key);
             return response(file.bytes,file.type);
           }
@@ -602,7 +602,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       const known=error instanceof AppError;
       if (!known) console.error(JSON.stringify({ event:'request_error',kind:error?.name??'Error', code:error?.code??null }));
       const status=known?error.status:500;
-      const message=known?error.message:'Ocorreu um erro ao concluir a solicita��o. Tente novamente.';
+      const message=known?error.message:'Ocorreu um erro ao concluir a solicitação. Tente novamente.';
       let content;
       if (flow && pending && codeRoutes.get(path.replace(/\/reenviar$/,''))===pending.kind) {
         content=codePage(pending,csrf,flow.digits,flow.wait(pending),true);
@@ -617,7 +617,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         try { content=pilot.reviewPage(await v4.findInspection(user,codeInput(form.code,'MDB')),(await repo.catalog()).categories,csrf,form); } catch {}
       }
       const back=path.startsWith('/admin')&&staff(user?.role)?'/admin':user?'/conta':'/';
-      return render(content||v.page(status===404?'P�gina n�o encontrada':'N�o foi poss�vel concluir',
+      return render(content||v.page(status===404?'Página não encontrada':'Não foi possível concluir',
         '<div class="card">'+v.btn('Voltar',back,'secondary')+'</div>','',true),status,message,true);
     }
   };
@@ -640,7 +640,7 @@ export function nodeAdapter(handler,env=process.env) {
       res.end(result.body?Buffer.from(await result.arrayBuffer()):null);
     } catch {
       if (!res.headersSent) res.writeHead(500,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});
-      res.end('N�o foi poss�vel atender � solicita��o.');
+      res.end('Não foi possível atender à solicitação.');
     }
   };
 }
