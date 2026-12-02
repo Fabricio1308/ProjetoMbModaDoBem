@@ -1,10 +1,10 @@
 # Arquitetura
 
-A V4 mantém um monólito Node.js. Os portais chamam interfaces de armazenamento em `src/v4`. O piloto SQLite usa repositórios de doações, logística e comércio. O adaptador Supabase usa a RPC do núcleo, com validação de escopo e tabelas privadas.
+A V4 mant�m um mon�lito Node.js. Os portais chamam interfaces de armazenamento em `src/v4`. O piloto SQLite usa reposit�rios de doa��es, log�stica e com�rcio. O adaptador Supabase usa a RPC do n�cleo, com valida��o de escopo e tabelas privadas.
 
 ```mermaid
 flowchart TB
-    browser["Navegador"] --> app["Monólito Node.js"]
+    browser["Navegador"] --> app["Mon�lito Node.js"]
     app --> local["SQLite piloto"]
     app --> api["Supabase Auth e RPC"]
     api --> db["PostgreSQL e Storage"]
@@ -25,18 +25,21 @@ erDiagram
 
 ## Base preservada
 
-A V3 mantém Node.js e renderização HTML para aproveitar o desenho e os fluxos do ZIP. O ambiente de edição ficou sem acesso ao registro npm. A escolha por módulos nativos permitiu instalar e testar sem dependências externas. O JavaScript de navegador aparece apenas onde melhora o fluxo, como na estimativa e revisão da doação.
+A V3 mant�m Node.js e renderiza��o HTML para aproveitar o desenho e os fluxos do ZIP. O ambiente de edi��o ficou sem acesso ao registro npm. A escolha por m�dulos nativos permitiu instalar e testar sem depend�ncias externas. O JavaScript de navegador aparece apenas onde melhora o fluxo, como na estimativa e revis�o da doa��o.
 
 | Parte | Arquivo |
 | --- | --- |
 | Regras originais | rules.mjs |
-| Validação e domínios | src/domain.mjs |
-| Rotas, cookies e formulários | src/http.mjs |
+| Valida��o e dom�nios | src/domain.mjs |
+| Rotas, cookies e formul�rios | src/http.mjs |
 | Componentes HTML | src/views.mjs |
 | Adaptador local | src/local.mjs |
 | Adaptador hospedado | src/supabase.mjs |
-| CSS original e atualização azul | public/site.css e public/v3.css |
-| Abertura local e função hospedada | server.mjs e api/index.mjs |
+| CSS original e atualiza��o azul | public/site.css e public/v3.css |
+| Abertura local e fun��o hospedada | server.mjs e api/index.mjs |
 
-No modo hospedado, as requisições do navegador passam pelo servidor Node.js. O servidor encaminha as operações para Auth, Storage e RPC usando o token do usuário. A função da Vercel não cria arquivos de banco em disco.
+No modo hospedado, as requisi��es do navegador passam pelo servidor Node.js. O servidor encaminha as opera��es para Auth, Storage e RPC usando o token do usu�rio. A fun��o da Vercel n�o cria arquivos de banco em disco.
 
+
+
+Na 4.1, /recompensas agrega os cat�logos e preserva as transa��es por origem.

@@ -44,7 +44,7 @@ async function syntheticCamera(protocol) {
     await page.waitForURL(origin+'/conta');
     await page.goto(origin+'/fiscal');
     assert.match((await page.request.get(origin+'/fiscal')).headers()['permissions-policy'],/camera=\(self\)/);
-    await page.getByRole('button',{name:'Abrir câmera'}).click();
+    await page.getByRole('button',{name:'Abrir c�mera'}).click();
     await page.getByRole('heading',{name:protocol,exact:true}).waitFor({timeout:10000});
     metrics.syntheticCamera=true;
   } finally {
@@ -52,12 +52,12 @@ async function syntheticCamera(protocol) {
     await rm(directory,{recursive:true,force:true});
   }
 }
-const server=spawn(process.execPath,['scripts/demo-v4.mjs'],{env:{...process.env,PORT:'3198'},stdio:'inherit'});
+const server=spawn(process.execPath,['scripts/demo-v4.mjs'],{env:{...process.env,MB_DEMO_PASSWORD:'ModaBem-Demo-2026!',PORT:'3198'},stdio:'inherit'});
 let browser;
 try {
   for(let i=0;i<50;i++) {
     if(await fetch(origin+'/healthz').then(r=>r.ok).catch(()=>false))break;
-    if(i===49||server.exitCode!==null)throw new Error('Servidor V4 indisponível');
+    if(i===49||server.exitCode!==null)throw new Error('Servidor V4 indispon�vel');
     await wait(200);
   }
   await mkdir(artifacts,{recursive:true});
@@ -77,7 +77,7 @@ try {
     await login(email);
   };
   const responsive=async(label,url)=>{
-    for(const width of [320,390,768,1024,1440]) {
+    for(const width of [320,375,390,768,1024,1440]) {
       await page.setViewportSize({width,height:870});
       await page.goto(origin+url);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Rolagem horizontal: '+label+' '+width);
@@ -87,7 +87,7 @@ try {
   async function verifyQr() {
     const png=PNG.sync.read(await page.locator('img.qr').screenshot());
     const decoded=jsQR(Uint8ClampedArray.from(png.data),png.width,png.height)?.data;
-    assert.ok(decoded,'QR não decodificado');
+    assert.ok(decoded,'QR n�o decodificado');
     assert.equal((await page.locator('.protocol').first().innerText()).trim(),decoded);
     return decoded;
   }
@@ -99,14 +99,14 @@ try {
   await page.locator('[name=category_0]').selectOption('Camisetas');
   await page.locator('[name=quantity_0]').fill('2');
   await page.getByRole('button',{name:'Adicionar grupo'}).click();
-  await page.locator('[name=category_1]').selectOption('Calças');
+  await page.locator('[name=category_1]').selectOption('Cal�as');
   await page.locator('[name=condition_1]').selectOption('Inadequado para uso');
   await page.locator('[name=destination_1]').selectOption('recycling');
   await page.locator('[name=quantity_1]').fill('1');
   await page.getByRole('button',{name:'Escolher local'}).click();
-  await page.getByRole('button',{name:'Revisar doação'}).click();
+  await page.getByRole('button',{name:'Revisar doa��o'}).click();
   assert.match(await page.locator('[data-v4-summary]').innerText(),/40 pontos estimados/);
-  await page.getByRole('button',{name:'Registrar doação'}).click();
+  await page.getByRole('button',{name:'Registrar doa��o'}).click();
   await page.waitForURL(/\/doacoes\//);
   metrics.donationSeconds=+( (performance.now()-started)/1000 ).toFixed(3);
   const donation=page.url();
@@ -118,10 +118,10 @@ try {
   await page.getByRole('button',{name:'Consultar',exact:true}).click();
   const recycle=page.locator('fieldset').filter({hasText:'Reciclagem'}).last();
   await recycle.getByLabel('Quantidade aceita').fill('0');
-  await recycle.getByLabel('Justificativa da alteração').fill('Material recusado');
-  await page.getByLabel('Justificativa geral').fill('Apenas as peças sociais passaram');
+  await recycle.getByLabel('Justificativa da altera��o').fill('Material recusado');
+  await page.getByLabel('Justificativa geral').fill('Apenas as pe�as sociais passaram');
   await screenshot('v4-fiscal-conferencia');
-  await page.getByRole('button',{name:'Finalizar fiscalização'}).click();
+  await page.getByRole('button',{name:'Finalizar fiscaliza��o'}).click();
   await page.waitForURL(origin+'/fiscal?status=analise');
   assert.match(await page.locator('main').innerText(),/Aprovada parcialmente/);
   await page.goto(origin+'/logistica');
@@ -129,8 +129,8 @@ try {
   await other('doador@example.test');
   await page.goto(donation);
   assert.match(await page.locator('main').innerText(),/Aprovada parcialmente/);
-  await responsive('v4-marketplace','/beneficios');
-  await page.getByRole('button',{name:'Resgatar benefício'}).click();
+  await responsive('v4-marketplace','/recompensas');
+  await page.getByRole('button',{name:'Resgatar benef�cio'}).click();
   await page.waitForURL(origin+'/carteira?status=vale');
   const voucher=await verifyQr();
   await screenshot('v4-carteira');
@@ -140,9 +140,9 @@ try {
   const startUse=performance.now();
   await page.locator('[name=code]').fill(voucher);
   await page.getByRole('button',{name:'Consultar',exact:true}).click();
-  await page.getByRole('heading',{name:'Voucher válido'}).waitFor();
+  await page.getByRole('heading',{name:'Voucher v�lido'}).waitFor();
   await screenshot('v4-validacao');
-  await page.getByRole('button',{name:'Confirmar utilização'}).click();
+  await page.getByRole('button',{name:'Confirmar utiliza��o'}).click();
   await page.waitForURL(origin+'/partners/validar?status=vale');
   metrics.voucherSeconds=+((performance.now()-startUse)/1000).toFixed(3);
   await page.locator('[name=code]').fill(voucher);
@@ -153,7 +153,7 @@ try {
   await page.goto(origin+'/financeiro');
   await screenshot('v4-financeiro');
   await syntheticCamera(protocol);
-  await writeFile(artifacts+'/medicoes.json',JSON.stringify({...metrics,type:'automação sem participantes'},null,2));
+  await writeFile(artifacts+'/medicoes.json',JSON.stringify({...metrics,type:'automa��o sem participantes'},null,2));
   console.log(JSON.stringify(metrics));
 } finally {
   await browser?.close();
