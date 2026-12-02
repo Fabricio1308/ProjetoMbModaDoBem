@@ -1,4 +1,8 @@
-# Revisão técnica da V3.1
+# Auditoria técnica
+
+O núcleo PostgreSQL usa tabelas no schema privado, privilégios explícitos e vínculo por ponto. Testes cobrem isolamento do fiscal, crédito único, escopo de carteira, uso único e financeiro no SQLite. Verifique concorrência multi-instância e políticas reais do Supabase antes de ativar o piloto.
+
+## Revisão técnica da V3.1
 
 - Confirmação de senha e aceite são exigidos no servidor.
 - O estado de cadastro é criptografado, expira e não contém senha ou código.

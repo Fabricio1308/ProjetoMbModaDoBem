@@ -9,6 +9,11 @@ import { calculateAchievements } from './achievements.mjs';
 import { authFlow, matchingPassword } from './auth-flow.mjs';
 import { authPage, codePage } from './auth-views.mjs';
 
+import * as pilot from './v4/donation-views.mjs';
+import * as logisticsView from './v4/logistics-views.mjs';
+import * as commercial from './v4/commerce-views.mjs';
+import { codeInput, parseGroups, parseReview } from './v4/donation-rules.mjs';
+
 const DAY = 86400;
 const maxImage = 1048576;
 const staticRoot = new URL('../public/',import.meta.url);
@@ -160,8 +165,12 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
     const savePending=state=>{ pending=state; pushCookie('mb_pending',flow.seal(state,csrf),1200); };
     const callback=origin+'/auth/confirmar';
     const destination=cloudOptions.destination?'/doar':'/conta';
+    const v4=repo.v4;
+    const logistics=v4?.logisticsModule;
+    const commerce=v4?.commerceModule;
+    let portals=[];
     const render=(body,status=200,message='',error=false,title=titles[path]??'Moda do Bem')=>
-      response(v.layout(title,body,{ path,user,csrf,origin:siteOrigin,message,error,achievements:repo.supportsAchievements }),'text/html; charset=utf-8',status);
+      response(v.layout(title,body,{ path,user,csrf,origin:siteOrigin,message,error,achievements:repo.supportsAchievements,v4:Boolean(v4),portals,logistics:Boolean(logistics),commerce:Boolean(commerce) }),'text/html; charset=utf-8',status);
     const timeout=()=>repo.rate(digest(path+'\0'+remote),15);
     const needLogin=()=>assert(user,'Entre na sua conta para continuar.',401);
     const needTeam=()=>assert(staff(user?.role),'Esta página é reservada à equipe.',403);
@@ -177,7 +186,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       pushCookie('mb_recovery',flow?flow.seal(flow.reset(proof),csrf):proof,600);
       return redirect('/redefinir');
     };
-    const donationPath=/^\/doacoes\/([0-9a-f-]+)(?:\/(qr|imagem|cancelar))?$/i.exec(path);
+    const donationPath=/^\/doacoes\/([0-9a-f-]+)(?:\/(qr|imagem|cancelar|contestar))?$/i.exec(path);
 
     try {
       assert(['GET','POST','HEAD'].includes(method),'Método não permitido.',405);
@@ -214,6 +223,14 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       if (verifiedRecovery() && !['/redefinir','/sair'].includes(path)) {
         return redirect('/redefinir');
       }
+      if (v4&&user) {
+        portals=await v4.pointRoles(user);
+        if(commerce)portals.push(...await commerce.commercialRoles(user));
+        const camera=path==='/fiscal'&&portals.some(row=>row.role==='inspector')||
+          path==='/partners/validar'&&portals.some(row=>['merchant','store_staff'].includes(row.role));
+        if(camera) headers.set('Permissions-Policy','camera=(self), microphone=(), geolocation=()');
+      }
+      if (/^\/(?:fiscal|logistica|partners|beneficios|carteira|financeiro)(?:\/|$)/.test(path)&&!user&&method!=='POST') return redirect('/entrar');
       if (path.startsWith('/admin')) {
         if (!user && method!=='POST') return redirect('/entrar');
         needTeam();
@@ -234,11 +251,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           } catch (error) {
             if (!flow || !['user_already_exists','email_exists','identity_already_exists'].includes(error.providerCode)) throw error;
           }
-          if (flow) {
-            if (result?.access) {
-              await repo.signout(result);
-              throw new AppError('O cadastro por código está indisponível. Tente mais tarde.',503);
-            }
+          if (flow && !result?.access) {
             savePending(flow.begin('signup',email,cloudOptions.destination));
             return redirect('/verificar-email');
           }
@@ -335,10 +348,72 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             await repo.setAvatar(user,await photo(form,true));
             return redirect('/perfil?status=foto');
           case '/doar': {
+            if(v4) {
+              const data={id:publicId(form.id),point:text(form.point,80),campaign:text(form.campaign,80)||null,items:parseGroups(form)};
+              const id=await v4.createDonation(user,data,await photo(form));
+              return redirect('/doacoes/'+id+'?status=registrada');
+            }
             const item={ ...donationInput(form),id:publicId(form.id) };
             const id=await repo.donate(user,item,await photo(form));
             return redirect('/doacoes/'+id+'?status=registrada');
           }
+          case '/doar/favorito':
+            assert(v4,'Página não encontrada.',404);
+            await v4.favoritePoint(user,text(form.point,80),form.active==='1');
+            return redirect('/doar');
+          case '/fiscal': {
+            assert(v4,'Página não encontrada.',404);
+            await timeout();
+            const data=await v4.findInspection(user,codeInput(form.code,'MDB'));
+            return render(pilot.reviewPage(data,(await repo.catalog()).categories,csrf),200,'',false,'Conferir entrega');
+          }
+          case '/fiscal/finalizar': {
+            assert(v4,'Página não encontrada.',404);
+            await timeout();
+            const code=codeInput(form.code,'MDB');
+            const data=await v4.findInspection(user,code);
+            await v4.finalizeInspection(user,code,{items:parseReview(form,data.items.length),reason:form.reason});
+            return redirect('/fiscal?status=analise');
+          }
+          case '/logistica':
+            assert(logistics,'Página não encontrada.',404);
+            await logistics.saveLogistics(user,text(form.kind,30),form);
+            return redirect('/logistica?status=catalogo');
+          case '/partners':
+            assert(commerce,'Página não encontrada.',404);
+            await commerce.saveCommerce(user,text(form.kind,30),form);
+            return redirect('/partners?status=catalogo');
+          case '/partners/validar': {
+            assert(commerce,'Página não encontrada.',404);
+            await timeout();
+            const code=codeInput(form.code,'VCH');
+            return render(commercial.validationPage(csrf,await commerce.checkVoucher(user,code),code),200,'',false,'Resultado da validação');
+          }
+          case '/partners/utilizar':
+            assert(commerce,'Página não encontrada.',404);
+            await timeout();
+            await commerce.useVoucher(user,codeInput(form.code,'VCH'));
+            return redirect('/partners/validar?status=vale');
+          case '/beneficios':
+            assert(commerce,'Página não encontrada.',404);
+            await commerce.redeemOffer(user,publicId(form.version),publicId(form.request));
+            return redirect('/carteira?status=vale');
+          case '/carteira/cancelar':
+            assert(commerce,'Página não encontrada.',404);
+            await commerce.cancelVoucher(user,publicId(form.id));
+            return redirect('/carteira?status=vale');
+          case '/financeiro':
+            assert(commerce,'Página não encontrada.',404);
+            await commerce.saveFinance(user,text(form.kind,30),form);
+            return redirect('/financeiro?status=catalogo');
+          case '/admin/operacao':
+            assert(v4,'Página não encontrada.',404);
+            await v4.saveOperations(user,text(form.kind,30),form);
+            return redirect('/admin/operacao?status=catalogo');
+          case '/admin/operacao/contestacao':
+            assert(v4,'Página não encontrada.',404);
+            await v4.resolveDispute(user,publicId(form.id),form.outcome,form.reason);
+            return redirect('/admin/operacao?status=analise');
           case '/recompensas':
             await repo.redeem(user,text(form.reward,80),publicId(form.request));
             return redirect('/conta?status=resgate#resgates');
@@ -375,6 +450,11 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             return redirect('/admin?secao=usuarios&status=permissao');
           }
           default:
+            if (donationPath?.[2]==='contestar'&&v4) {
+              const id=publicId(donationPath[1]);
+              await v4.openDispute(user,id,form.reason);
+              return redirect('/doacoes/'+id);
+            }
             if (donationPath?.[2]==='cancelar') {
               const id=publicId(donationPath[1]);
               await repo.transition(user,id,'cancelled','',null);
@@ -413,7 +493,52 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         case '/redefinir':
           assert(cloud&&user&&verifiedRecovery(),'Solicite um link válido para redefinir a senha.',403);
           return show(authPage(path,csrf,{},cloudOptions));
+        case '/fiscal':
+          assert(v4,'Página não encontrada.',404);
+          return render(pilot.fiscalPage(await v4.inspectionQueue(user),csrf,portals),200,notice,false,'Moda do Bem Fiscal');
+        case '/logistica': {
+          assert(logistics,'Página não encontrada.',404);
+          const filters={region:text(url.searchParams.get('regiao'),80),school:text(url.searchParams.get('escola'),80),
+            modality:text(url.searchParams.get('modalidade'),15),priority:text(url.searchParams.get('prioridade'),15)};
+          return render(logisticsView.logisticsPage(await logistics.logistics(user,filters),portals,user,csrf,filters),200,notice,false,'Moda do Bem Logística');
+        }
+        case '/partners':
+          assert(commerce,'Página não encontrada.',404);
+          return render(commercial.partnersPage(await commerce.partners(user),csrf),200,notice,false,'Moda do Bem Partners');
+        case '/partners/validar':
+          assert(commerce,'Página não encontrada.',404);
+          assert(portals.some(row=>['merchant','store_staff'].includes(row.role)),'Vínculo comercial necessário.',403);
+          return render(commercial.validationPage(csrf),200,notice,false,'Validar voucher');
+        case '/beneficios': {
+          assert(commerce,'Página não encontrada.',404);
+          const filters={city:text(url.searchParams.get('cidade'),80),category:text(url.searchParams.get('categoria'),80),
+            cep:text(url.searchParams.get('cep'),9),store:text(url.searchParams.get('unidade'),36)};
+          return render(commercial.marketplacePage(await commerce.marketplace(user,filters),csrf,uid,filters),200,notice,false,'Marketplace');
+        }
+        case '/carteira':
+          assert(commerce,'Página não encontrada.',404);
+          return render(commercial.walletPage(await commerce.wallet(user),csrf),200,notice,false,'Carteira de vouchers');
+        case '/financeiro':
+          assert(commerce,'Página não encontrada.',404);
+          return render(commercial.financePage(await commerce.financeView(user),csrf),200,notice,false,'Financeiro');
+        case '/financeiro/exportar': {
+          assert(commerce,'Página não encontrada.',404);
+          const {charges}=await commerce.financeView(user);
+          const cell=value=>{
+            let field=String(value??'');
+            if(/^[=+\-@\t\r\n]/.test(field))field="'"+field;
+            return '"'+field.replaceAll('"','""')+'"';
+          };
+          const rows=[['Data','Voucher','Oferta','Unidade','Centavos','Tipo','Cobrança'],
+            ...charges.map(row=>[row.business_on,row.voucher,row.label,row.location,row.cents,row.kind,row.invoice])];
+          headers.set('Content-Disposition','attachment; filename="moda-do-bem-financeiro.csv"');
+          return response('\uFEFF'+rows.map(row=>row.map(cell).join(';')).join('\r\n'),'text/csv; charset=utf-8');
+        }
+        case '/admin/operacao':
+          assert(v4,'Página não encontrada.',404);
+          return render(pilot.opsAdmin(await v4.operationsAdmin(user),(await repo.catalog()).categories,csrf),200,notice,false,'Operação dos pontos');
         case '/doar':
+          if(v4) return show(pilot.multiDonation(await v4.donationOptions(user),csrf,uid(),text(url.searchParams.get('campanha'),80)));
           return show(v.donationPage(await repo.catalog(),csrf,uid(),{ campaign:text(url.searchParams.get('campanha'),80) }));
         case '/conta': {
           const filter=searchFilters(url);
@@ -457,7 +582,9 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           return response(csv(data.donations),'text/csv; charset=utf-8');
         }
         default: {
-          assert(donationPath&&donationPath[2]!=='cancelar','Página não encontrada.',404);
+          const voucherQr=/^\/carteira\/([a-f0-9-]+)\/qr$/i.exec(path);
+          if(voucherQr&&commerce) return response(qrSvg((await commerce.walletVoucher(user,publicId(voucherQr[1]))).code),'image/svg+xml');
+          assert(donationPath&&!['cancelar','contestar'].includes(donationPath[2]),'Página não encontrada.',404);
           const row=await repo.donation(publicId(donationPath[1]),user);
           if (donationPath[2]==='qr') return response(qrSvg(row.protocol),'image/svg+xml');
           if (donationPath[2]==='imagem') {
@@ -465,7 +592,9 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             const file=await repo.image(user,row.image_key);
             return response(file.bytes,file.type);
           }
-          return show(v.donationDetail(row,await repo.catalog(),csrf,user)+
+          const catalog=await repo.catalog();
+          const detail=v4&&(row.user_id===user.id||admin(user.role))?await v4.donationDetail(user,row):null;
+          return show(v.donationDetail(row,catalog,csrf,user)+pilot.donationDetail(detail,catalog.categories,csrf,row.id,row.user_id===user.id)+
             '<div class="container"><p class="print-help">'+pdfNote+'</p><button type="button" class="button secondary" data-print>Imprimir comprovante</button></div>');
         }
       }
@@ -480,7 +609,12 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       } else if ((authPaths.has(path)||path==='/redefinir') && path!=='/auth/confirmar' && status<500) {
         content=authPage(path,csrf,form,{...cloudOptions,errorField:error.field});
       } else if (path==='/doar'&&user&&status<500) {
-        try { content=v.donationPage(await repo.catalog(),csrf,identifier(form.id)?form.id:uid(),form); } catch {}
+        try {
+          const id=identifier(form.id)?form.id:uid();
+          content=v4?pilot.multiDonation(await v4.donationOptions(user),csrf,id,text(form.campaign,80),form):v.donationPage(await repo.catalog(),csrf,id,form);
+        } catch {}
+      } else if (path==='/fiscal/finalizar'&&v4&&user&&status<500) {
+        try { content=pilot.reviewPage(await v4.findInspection(user,codeInput(form.code,'MDB')),(await repo.catalog()).categories,csrf,form); } catch {}
       }
       const back=path.startsWith('/admin')&&staff(user?.role)?'/admin':user?'/conta':'/';
       return render(content||v.page(status===404?'Página não encontrada':'Não foi possível concluir',

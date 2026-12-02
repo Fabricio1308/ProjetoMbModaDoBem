@@ -1,5 +1,7 @@
 # Sistema de design
 
+A V4 reutiliza a marca original, tipografia e base azul. Os portais usam títulos de tarefa, cartões operacionais e rótulos estáveis. Formulários têm alternativa sem JavaScript e as tabelas podem rolar dentro da própria região. A câmera tem entrada manual equivalente. O CSS específico fica em public/v4.css.
+
 A V3.1 usa uma abertura editorial em azul escuro, fotografia de roupas reutilizada e a marca original. Títulos das áreas de trabalho usam a família de sistema para reduzir o custo de fontes e melhorar a leitura. As telas de autenticação têm uma coluna visual e outra para os campos no desktop. Em telas estreitas, a imagem vira uma faixa.
 
 | Token | Uso |

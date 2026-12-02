@@ -1,0 +1,22 @@
+[hidden] { display: none !important; }
+.v4-donation section > h2 { margin-block: 0 1rem; }
+.v4-donation section + section, .v4-point-info, .v4-detail { margin-block: 1rem; }
+.v4-donation output { display: block; padding: 1rem; background: #edf4ff; border-radius: .75rem; font-weight: 650; }
+.v4-group { min-width: 0; margin: 0 0 1rem; border: 1px solid #bacbe4; padding: 1rem; border-radius: .75rem; }
+.v4-group legend { font-weight: 700; padding-inline: .4rem; }
+.v4-group .grid { gap: .75rem; }
+.v4-table { overflow-x: auto; margin-block: .75rem; }
+.v4-table table { width: 100%; margin: 0; min-width: 32rem; }
+.v4-table small { display: block; }
+.v4-camera { width: min(100%, 28rem); background: #0f2242; border-radius: .75rem; }
+.v4-detail .card, .v4-stack > * { margin-block: 1rem; }
+.v4-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .65rem; }
+.v4-metrics strong { display: block; font-size: clamp(1rem,4vw,1.6rem); }
+.v4-metrics > div { background: #edf4ff; padding: .75rem; border-radius: .75rem; }
+.v4-portal .card { min-width: 0; }
+.v4-portal .grid > * { overflow-wrap: anywhere; }
+.v4-group button, .v4-portal button { min-height: 44px; }
+@media (max-width: 640px) {
+  .v4-table table { min-width: 25rem; }
+  .v4-metrics { grid-template-columns: 1fr; }
+}

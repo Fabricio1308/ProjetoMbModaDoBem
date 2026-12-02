@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 4.0.0
+
+- Doações agrupadas com QR, favoritos, último ponto e separação por modalidade.
+- Fiscalização por ponto com correções, aprovação parcial, contestação e crédito transacional.
+- Piloto SQLite de logística, parceiros, ofertas, vouchers, cobrança e conciliação.
+- Migrations PostgreSQL para o núcleo e correção aditiva da operação legada.
+
 ## 3.1.0
 
 - Redesign da home, cadastro, login e navegação das áreas de trabalho.

@@ -26,17 +26,21 @@ const section = (name,body,id='') => '<section class="section"'+(id?' id="'+id+'
 const status = key => '<span class="status '+h(key)+'">'+h(stages[key] ?? key)+'</span>';
 const siteDescription = 'Doe roupas, acompanhe a entrega e participe das iniciativas de solidariedade em Barueri.';
 export function layout(title,body,context) {
-  const { user,csrf,path,message,error,origin,achievements } = context;
+  const { user,csrf,path,message,error,origin,achievements,v4,portals=[],logistics,commerce } = context;
   const priv = !['/','/sobre','/novidades','/pontos-de-coleta','/pontuacao','/campanhas','/ajuda','/privacidade','/termos'].includes(path);
   const nav = (label,href) => '<a href="'+href+'"'+(path===href?' aria-current="page"':'')+'>'+label+'</a>';
   const absolute=origin ? h(origin+path) : '';
   const menu=nav('Como funciona','/#como-funciona')+nav('Campanhas','/campanhas')+nav('Pontos de coleta','/pontos-de-coleta')+nav('Ajuda','/ajuda');
-  const account=user?nav('Minha conta','/conta')+(staff(user.role)?nav('Administração','/admin'):'')+form('/sair',csrf,'','Sair'):
+  const operations=v4&&(portals.some(row=>['inspector','school_manager'].includes(row.role)))?nav('Fiscal','/fiscal'):'';
+  const opsAdmin=v4&&admin(user?.role)?nav('Operação','/admin/operacao'):'';
+  const logisticsNav=logistics&&(admin(user?.role)||portals.some(row=>['logistics','inspector'].includes(row.role)))?nav('Logística','/logistica'):'';
+  const partnerNav=commerce&&(admin(user?.role)||portals.some(row=>['merchant','store_staff','finance'].includes(row.role)))?nav('Partners','/partners'):'';
+  const account=user?operations+opsAdmin+logisticsNav+partnerNav+nav('Minha conta','/conta')+(staff(user.role)?nav('Administração','/admin'):'')+form('/sair',csrf,'','Sair'):
     nav('Entrar','/entrar')+btn('Criar conta','/cadastro','secondary');
-  const workspace=user&&['/conta','/doar','/perfil','/recompensas','/notificacoes','/conquistas'].includes(path);
+  const workspace=user&&['/conta','/doar','/perfil','/recompensas','/notificacoes','/conquistas','/beneficios','/carteira'].includes(path);
   if(workspace) {
     const links=[['Visão geral','/conta'],['Nova doação','/doar'],['Minhas doações','/conta#minhas-doacoes'],
-      ['Extrato de pontos','/conta#extrato'],['Recompensas','/recompensas'],...(achievements?[['Conquistas','/conquistas']]:[]),['Notificações','/notificacoes'],['Meu perfil','/perfil']];
+      ['Extrato de pontos','/conta#extrato'],['Recompensas','/recompensas'],...(commerce?[['Marketplace','/beneficios'],['Carteira','/carteira'],['Seja parceiro','/partners']]:[]),...(achievements?[['Conquistas','/conquistas']]:[]),['Notificações','/notificacoes'],['Meu perfil','/perfil']];
     const items=links.map(([label,url])=>nav(label,url)).join('');
     body='<div class="container workspace"><aside><nav class="account-nav" aria-label="Área do doador">'+items+'</nav>'+
       '<details class="account-mobile"><summary>Área do doador</summary><nav aria-label="Área do doador">'+items+'</nav></details>'+
@@ -46,7 +50,7 @@ export function layout(title,body,context) {
     '<title>'+h(title)+' | Moda do Bem</title><meta name="description" content="'+siteDescription+'">'+
     (priv?'<meta name="robots" content="noindex,nofollow">':'<meta property="og:title" content="'+h(title)+' | Moda do Bem"><meta property="og:description" content="'+siteDescription+'">'+
     (absolute?'<link rel="canonical" href="'+absolute+'"><meta property="og:image" content="'+h(origin)+'/static/roupas.jpg">':''))+
-    '<link rel="icon" href="/static/logo-moda-do-bem.svg"><link rel="stylesheet" href="/static/site.css"><script src="/static/site.js" defer></script></head>'+
+    '<link rel="icon" href="/static/logo-moda-do-bem.svg"><link rel="stylesheet" href="/static/site.css"><script src="/static/site.js" defer></script>'+(v4?'<link rel="stylesheet" href="/static/v4.css"><script src="/static/v4.js" defer></script>':'')+(v4&&['/fiscal','/partners/validar'].includes(path)?'<script src="/static/qr-decoder.js" defer></script>':'')+'</head>'+
     '<body><a class="skip" href="#conteudo">Ir para o conteúdo</a><header class="site-header"><div class="container header">'+brand+
     '<nav class="desktop-nav" aria-label="Navegação principal">'+menu+'</nav><div class="header-actions">'+account+'</div>'+
     '<details class="mobile-nav"><summary><span aria-hidden="true">☰</span> Menu</summary><nav aria-label="Menu principal mobile">'+menu+account+'</nav></details>'+
