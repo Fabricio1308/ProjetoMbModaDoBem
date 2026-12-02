@@ -57,6 +57,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
   }
   const logout = (access,scope='local') => request(auth+'/logout?scope='+scope,{ method:'POST',access });
   const rpc=(name,user,op,args={})=>request('/rest/v1/rpc/'+name,{method:'POST',access:user.access,body:{op,args}});
+  const commerce=(user,op,args={})=>request('/rest/v1/rpc/moda_v4_commerce',{method:'POST',access:user?.access,body:{op,args}});
   const operations=(user,op,args)=>rpc('moda_v4',user,op,args);
   const logisticsModule=env.MB_FEATURE_V4_LOGISTICS==='1'?{
     logistics:(user,filters)=>rpc('moda_v4_logistics',user,'read',filters),
@@ -79,6 +80,20 @@ export function createSupabase(env=process.env, fetcher=fetch) {
   }
   const v4=env.MB_FEATURE_V4==='1'?{
     logisticsModule,
+    commerceModule: {
+      commercialRoles: user => commerce(user,'roles'),
+      partners: user => commerce(user,'partners'),
+      marketplace: (user,filters) => commerce(user,'marketplace',filters),
+      wallet: user => commerce(user,'wallet'),
+      walletVoucher: (user,id) => commerce(user,'walletVoucher',{id}),
+      redeemOffer: (user,version,request) => commerce(user,'redeem',{version,request}),
+      cancelVoucher: (user,id) => commerce(user,'cancel',{id}),
+      checkVoucher: (user,code) => commerce(user,'check',{code}),
+      useVoucher: (user,code) => commerce(user,'use',{code}),
+      saveCommerce: (user,kind,data) => commerce(user,'commerce',{kind,data}),
+      financeView: user => commerce(user,'finance'),
+      saveFinance: (user,kind,data) => commerce(user,'saveFinance',{kind,data})
+    },
     pointRoles:user=>operations(user,'roles'),
     donationOptions:user=>operations(user,'options'),
     favoritePoint:(user,point,active)=>operations(user,'favorite',{point,active}),
