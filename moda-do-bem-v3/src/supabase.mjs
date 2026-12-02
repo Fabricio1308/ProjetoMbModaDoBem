@@ -56,8 +56,38 @@ export function createSupabase(env=process.env, fetcher=fetch) {
     }
   }
   const logout = (access,scope='local') => request(auth+'/logout?scope='+scope,{ method:'POST',access });
+  const operations=(user,op,args={})=>request('/rest/v1/rpc/moda_v4',{method:'POST',access:user.access,body:{op,args}});
+  async function withDonationImage(user,item,file,persist) {
+    const image_key=file?user.id+'/donations/'+item.id:null;
+    if(image_key)await upload(user,image_key,file,false).catch(error=>{
+      if(error.status!==409&&!['Duplicate','ResourceAlreadyExists','KeyAlreadyExists'].includes(error.providerCode))throw error;
+    });
+    try {
+      return await persist({...item,image_key});
+    } catch(error) {
+      if(image_key&&error.status<500) {
+        const saved=await read('donation',{id:item.id},user.access).then(()=>true,err=>err.status!==404);
+        if(!saved)await request('/storage/v1/object/'+bucket,{method:'DELETE',access:user.access,body:{prefixes:[image_key]}}).catch(()=>{});
+      }
+      throw error;
+    }
+  }
+  const v4=env.MB_FEATURE_V4==='1'?{
+    pointRoles:user=>operations(user,'roles'),
+    donationOptions:user=>operations(user,'options'),
+    favoritePoint:(user,point,active)=>operations(user,'favorite',{point,active}),
+    createDonation:(user,item,file)=>withDonationImage(user,item,file,data=>operations(user,'create',data)),
+    donationDetail:(user,row)=>operations(user,'detail',{id:row.id}),
+    inspectionQueue:user=>operations(user,'queue'),
+    findInspection:(user,code)=>operations(user,'find',{code}),
+    finalizeInspection:(user,code,data)=>operations(user,'finalize',{...data,code}),
+    openDispute:(user,id,reason)=>operations(user,'dispute',{id,reason}),
+    resolveDispute:(user,id,outcome,reason)=>operations(user,'resolve',{id,outcome,reason}),
+    operationsAdmin:user=>operations(user,'admin'),
+    saveOperations:(user,kind,data)=>operations(user,'save',{kind,data})
+  }:null;
   return {
-    mode:'supabase', canDelete:Boolean(secret),
+    mode:'supabase', canDelete:Boolean(secret), v4,
     catalog:() => read('catalog'),
     supportsAchievements:env.MB_FEATURE_V31_DB==='1',
     achievementEvents(user) {
@@ -186,23 +216,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
     },
     dashboard:(user,filters={}) => read('dashboard',filters,user.access),
     donation:(id,user) => read('donation',{ id },user.access),
-    async donate(user,item,file) {
-      const image_key=file?user.id+'/donations/'+item.id:null;
-      if (image_key) {
-        await upload(user,image_key,file,false).catch(error=>{
-          if (error.status!==409 && !['Duplicate','ResourceAlreadyExists','KeyAlreadyExists'].includes(error.providerCode)) throw error;
-        });
-      }
-      try {
-        return await write('donate',{ ...item,image_key },user);
-      } catch (error) {
-        if (image_key && error.status<500) {
-          const saved=await read('donation',{id:item.id},user.access).then(()=>true,err=>err.status!==404);
-          if (!saved) await request('/storage/v1/object/'+bucket,{ method:'DELETE',access:user.access,body:{ prefixes:[image_key] } }).catch(()=>{});
-        }
-        throw error;
-      }
-    },
+    donate:(user,item,file)=>withDonationImage(user,item,file,data=>write('donate',data,user)),
     transition:(user,id,target,reason,fields) => write('transition',{ id,target,reason,...fields },user),
     redeem:(user,reward,requestId) => write('redeem',{ reward,request:requestId },user),
     voucher:(user,id,data) => write('voucher',{ id,...data },user),

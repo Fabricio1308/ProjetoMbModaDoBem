@@ -4,6 +4,10 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stages, staff, admin, transitions, estimate, text, assert, AppError, now, today, uid, token, digest, passwordHash, passwordMatches, categorySeed, rewardSeed, historicalPoint, roles } from './domain.mjs';
 
+import { localDonations } from './v4/local-donations.mjs';
+import { localLogistics } from './v4/local-logistics.mjs';
+import { localCommerce } from './v4/local-commerce.mjs';
+
 const age = 7 * 86400;
 const tables = { categories: 'categories', points: 'collection_points', rewards: 'rewards', campaigns: 'campaigns', partners: 'partners' };
 const publicUser = ({ id, name, email, role, avatar_key, preferences }) => ({ id, name, email, role, avatar_key, preferences });
@@ -11,11 +15,13 @@ const checkStaff = user => assert(staff(user.role), 'Esta área é exclusiva da 
 const checkAdmin = user => assert(admin(user.role), 'Permissão administrativa necessária.', 403);
 const time = () => Math.floor(Date.now() / 1000);
 
-export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('../data/moda-v3.sqlite', import.meta.url))) {
+export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('../data/moda-v3.sqlite', import.meta.url)),{enableV4=process.env.MB_FEATURE_V4==='1',enableLogistics=process.env.MB_FEATURE_V4_LOGISTICS==='1',enableCommerce=process.env.MB_FEATURE_V4_COMMERCE==='1'}={}) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;');
   db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
+
+  for(const schema of ['schema','logistics-schema','commerce-schema'])db.exec(readFileSync(new URL('./v4/'+schema+'.sql',import.meta.url),'utf8'));
 
   const get = (sql,...args) => db.prepare(sql).get(...args);
   const all = (sql,...args) => db.prepare(sql).all(...args);
@@ -83,7 +89,11 @@ export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('.
     return { ...item, history: all('SELECT status,note,created_at FROM donation_history WHERE donation_id=? ORDER BY id',id) };
   };
 
+  const access={get,all,run,transaction,ledger,log,mark,notify,catalog};
+  const operation=localDonations(access);
   return {
+    v4:enableV4?{...operation, logisticsModule:enableLogistics?localLogistics(access,operation):null,
+      commerceModule:enableCommerce?localCommerce(access):null}:null,
     supportsAchievements:true,
     achievementEvents(user) {
       return all(`SELECT 'donation' AS kind, coalesce(
@@ -185,9 +195,13 @@ export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('.
     transition(user,id,target,reason,fields) {
       transaction(() => {
         const item = donation(id,user);
+        assert(target==='cancelled' || !operation.isGrouped(id),'Use o portal de fiscalização para esta solicitação.',409);
         assert(transitions[item.status].includes(target),'Esta transição não está disponível.',409);
         if (target === 'cancelled') assert(item.user_id === user.id || staff(user.role),'Permissão insuficiente.',403);
-        else checkStaff(user);
+        else {
+          checkStaff(user);
+          assert(item.user_id!==user.id,'Você não pode fiscalizar a própria doação.',403);
+        }
         if (target === 'rejected') assert(reason.length>=3,'Informe o motivo da recusa.');
         const final = target==='approved' && fields ? fields : item;
         const corrected = final.category!==item.category || final.condition!==item.condition || final.quantity!==item.quantity;
