@@ -47,10 +47,27 @@ jobs:
         env:
           MB_BASELINE: ${{ runner.temp }}/v30/moda-do-bem-v3
         run: node tests/browser.e2e.mjs
+      - run: node tests/browser.v4.mjs
       - name: Guardar capturas de tela
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: moda-do-bem-screenshots
-          path: moda-do-bem-v3/artifacts/*.png
+          path: |
+            moda-do-bem-v3/artifacts/*.png
+            moda-do-bem-v3/artifacts-v4/*.png
+            moda-do-bem-v3/artifacts-v4/medicoes.json
           if-no-files-found: warn
+
+  postgres:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: moda-do-bem-v3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --package-lock=false @electric-sql/pglite@0.3.14
+      - run: node scripts/check-postgres-v4.mjs

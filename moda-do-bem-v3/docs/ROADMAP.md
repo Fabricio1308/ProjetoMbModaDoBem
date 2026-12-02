@@ -1,5 +1,10 @@
 # Próximas fases
 
+- Completar a persistência hospedada de logística, parceiros e financeiro.
+- Ensaiar Auth, Storage, isolamento e carga no Supabase com dados fictícios.
+- Validar câmera física, acessibilidade e as duas metas de tempo com participantes.
+- Aprovar regras de reciclagem e acordos comerciais antes do piloto real.
+
 - Validar SMTP e recuperação com uma conta de teste autorizada.
 - Confirmar endereços, horários, responsáveis e disponibilidade dos pontos reais de coleta.
 - Aprovar parceiros emissores e condições de emissão antes de cadastrar estoque real.

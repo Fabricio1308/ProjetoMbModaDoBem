@@ -1,5 +1,7 @@
 # Banco e regras de negócio
 
+Tabelas V4 separam os grupos declarados, os vínculos e os resultados. Dados anteriores são representados na leitura como um grupo social. IDs, protocolos, datas, pontuação e saldo são preservados. Consulte [migração](DATABASE-MIGRATION.md).
+
 ## Modelo
 
 - **profiles** associa o perfil ao Supabase Auth e guarda o saldo atual.

@@ -1,4 +1,6 @@
-# Moda do Bem 3.1
+# Moda do Bem 4.0
+
+O piloto V4 acrescenta doações em grupos, fiscalização, coletores, logística, parceiros, carteira e financeiro. Consulte [estado da entrega](docs/RELEASE-4.0.md), [permissões](docs/PERMISSIONS.md) e [API](docs/API.md).
 
 Aplicação em português para registrar doações de roupas, acompanhar a entrega e trocar pontos por recompensas disponíveis. A V3.1 preserva o SVG original e as regras de negócio. Renova a abertura, o cadastro, a área de trabalho e a doação em etapas.
 
@@ -16,6 +18,12 @@ Abra http://127.0.0.1:3000. O banco local começa sem contas e com o ponto hist�
 Abra a mesma URL. Entre com **doador@example.test** para acompanhar a doação ou **equipe@example.test** para usar a administração. A senha de demonstração dos dois perfis é **ModaBem-Demo-2026!**. O banco da demonstração fica separado do banco local normal.
 
 Para cadastrar um superadministrador local do seu ambiente, defina uma senha forte em **MB_ADMIN_PASSWORD** e execute **npm run admin -- equipe@example.test "Equipe Moda do Bem"**. No Windows, se o PowerShell bloquear o script de npm, execute **npm.cmd** no lugar de **npm**.
+
+## Demonstração da V4
+
+Na pasta que contém `package.json`, execute `npm ci` e `npm run demo:v4`. No PowerShell, use `npm.cmd ci` e `npm.cmd run demo:v4` se necessário. Abra http://127.0.0.1:3000. A aplicação cria um SQLite temporário com contas, ponto e ofertas fictícios. O terminal exibe os acessos para doador, fiscal, logística, lojista, atendimento e equipe.
+
+O preview hospedado só pode ativar o núcleo depois da validação das migrations. Logística, comércio e financeiro estão disponíveis no piloto SQLite desta entrega.
 
 ## Operações
 
