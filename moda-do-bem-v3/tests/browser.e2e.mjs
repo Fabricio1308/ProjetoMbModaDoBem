@@ -66,7 +66,7 @@ try {
   await page.getByLabel('Quantidade',{exact:true}).fill('2');
   assert.match(await page.locator('[data-estimate]').innerText(),/40/);
   await page.getByRole('button',{name:'Continuar'}).click();
-  await page.getByLabel('Ponto de coleta',{exact:true}).selectOption('demonstracao');
+  await page.locator('select[name=point]').selectOption('demonstracao');
   await page.getByRole('button',{name:'Continuar'}).click();
   await page.getByRole('button',{name:'Registrar doação'}).click();
   await page.waitForURL(/\/doacoes\/[a-f\d-]+/);
@@ -90,7 +90,7 @@ try {
   await nojs.getByRole('button',{name:'Entrar',exact:true}).click();
   await nojs.goto(origin+'/doar');
   assert.equal(await nojs.locator('fieldset').count(),4);
-  assert.equal(await nojs.getByLabel('Ponto de coleta',{exact:true}).isVisible(),true);
+  assert.equal(await nojs.locator('select[name=point]').isVisible(),true);
   await fallback.close();
 
   if(process.env.MB_BASELINE) {
