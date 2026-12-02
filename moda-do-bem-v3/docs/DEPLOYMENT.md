@@ -27,3 +27,7 @@ Referências [proteção de deployments](https://vercel.com/docs/deployment-prot
 
 Use um deployment anterior verificado ou gere um novo preview a partir do commit anterior. Preserve migrations aplicadas quando a versão anterior for compatível. Se houver incompatibilidade, mantenha o tráfego no deployment anterior enquanto prepara uma migration de correção e valide-a em teste. Preserve e verifique o backup antes das mudanças em produção.
 
+
+## Preview da V3.1
+
+Use um deployment exclusivo de preview e preserve o apontamento do endereço público da V3.0. Copie apenas variáveis válidas para o ambiente de teste. Mantenha MB_ALLOW_INDEX=0. Configure MB_AUTH_FLOW_SECRET somente após validar Auth e SMTP, e MB_FEATURE_V31_DB após aplicar as duas migrations incrementais. Consulte EMAIL-SETUP.md.

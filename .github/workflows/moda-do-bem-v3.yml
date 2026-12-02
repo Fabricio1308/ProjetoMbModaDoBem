@@ -25,3 +25,32 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  browser:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: moda-do-bem-v3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --package-lock=false playwright@1.56.1 pngjs@7.0.0 jsqr@1.4.0
+      - run: npx playwright install --with-deps chromium
+      - name: Extrair a versão de referência
+        run: |
+          mkdir -p "$RUNNER_TEMP/v30"
+          git -C "$GITHUB_WORKSPACE" archive 43e278c6617e992cb4d2f088f6ea6c714a247498 moda-do-bem-v3 | tar -x -C "$RUNNER_TEMP/v30"
+      - name: Conferir a aplicação em navegador
+        env:
+          MB_BASELINE: ${{ runner.temp }}/v30/moda-do-bem-v3
+        run: node tests/browser.e2e.mjs
+      - name: Guardar capturas de tela
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: moda-do-bem-screenshots
+          path: moda-do-bem-v3/artifacts/*.png
+          if-no-files-found: warn

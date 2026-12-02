@@ -1,6 +1,6 @@
-# Moda do Bem 3.0
+# Moda do Bem 3.1
 
-Aplicação em português para registrar doações de roupas, acompanhar a entrega e trocar pontos por recompensas disponíveis. O tema azul conserva a composição da V2, as ilustrações de categorias, o SVG original da marca e a composição da imagem principal.
+Aplicação em português para registrar doações de roupas, acompanhar a entrega e trocar pontos por recompensas disponíveis. A V3.1 preserva o SVG original e as regras de negócio. Renova a abertura, o cadastro, a área de trabalho e a doação em etapas.
 
 ## Executar localmente
 
@@ -38,3 +38,7 @@ Consulte **docs/ARCHITECTURE.md**, **docs/DATABASE.md**, **docs/DEPLOYMENT.md**,
 
 
 A foto de abertura é uma imagem gerada para esta versão e ilustra as roupas que podem ser doadas.
+
+## Verificação por código
+
+Consulte **docs/AUTHENTICATION.md** e **docs/EMAIL-SETUP.md** para preparar o Supabase e ativar o código sem afetar a confirmação por link.

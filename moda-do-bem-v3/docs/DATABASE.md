@@ -30,3 +30,7 @@ O ZIP de referência contém o esquema SQLite, sem dados populados. Para uma fut
 
 O script é um diagnóstico de migração. O carregamento de contas e registros precisa ser preparado sobre uma base autorizada.
 
+
+## Mudanças da V3.1
+
+As duas novas migrations acrescentam a checagem de e-mail confirmado às operações protegidas, o registro de conclusão do onboarding e uma leitura isolada dos eventos de conquistas. A data das conquistas deriva das doações e resgates persistidos. Valide em banco isolado e aplique em ordem. Ative MB_FEATURE_V31_DB apenas após aplicar as duas migrations.
