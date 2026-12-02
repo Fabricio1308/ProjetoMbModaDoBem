@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 3.1.0
+
+- Redesign da home, cadastro, login e navegação das áreas de trabalho.
+- Confirmação e recuperação por código Supabase, templates HTML e preservação do fluxo por link.
+- Quatro etapas de doação, prévia e compressão opcional de fotos, cópia do protocolo e central de ajuda.
+- Validação estrutural de imagens e migration de confirmação e onboarding.
+
 ## 3.0.0
 
 - Tema azul, logo original e páginas de campanhas e locais.
