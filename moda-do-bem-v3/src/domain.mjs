@@ -1,3 +1,4 @@
+import { cleanImage } from './image-file.mjs';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { categories, conditions, rewards } from '../rules.mjs';
@@ -79,13 +80,9 @@ export function progress(total) {
   return { label: levels[index][1], total, next: next?.[1], target: next?.[0] ?? levels[index][0] };
 }
 export function imageFile(bytes) {
-  const png = bytes.length >= 33 && bytes.subarray(0,8).toString('hex') === '89504e470d0a1a0a'
-    && bytes.readUInt32BE(8) === 13 && bytes.subarray(12,16).toString() === 'IHDR'
-    && bytes.readUInt32BE(16) > 0 && bytes.readUInt32BE(16) <= 4096
-    && bytes.readUInt32BE(20) > 0 && bytes.readUInt32BE(20) <= 4096 && bytes.subarray(-8,-4).toString() === 'IEND';
-  const jpeg = bytes.length >= 32 && bytes.subarray(0,3).toString('hex') === 'ffd8ff' && bytes.subarray(-2).toString('hex') === 'ffd9';
-  assert(png || jpeg, 'Envie uma imagem JPEG ou PNG válida.');
-  return { bytes, type: png ? 'image/png' : 'image/jpeg' };
+  const image=cleanImage(bytes);
+  assert(image,'Envie uma imagem JPEG ou PNG válida, com até 4096 pixels por lado.');
+  return image;
 }
 export const documents = {
   categorias: { title: 'Categorias e pontuação', collection: 'categories', fields: [

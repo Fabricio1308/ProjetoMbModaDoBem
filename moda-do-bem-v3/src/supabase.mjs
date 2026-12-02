@@ -59,11 +59,37 @@ export function createSupabase(env=process.env, fetcher=fetch) {
   return {
     mode:'supabase', canDelete:Boolean(secret),
     catalog:() => read('catalog'),
+    supportsAchievements:env.MB_FEATURE_V31_DB==='1',
+    achievementEvents(user) {
+      return request('/rest/v1/rpc/moda_achievement_events',{method:'POST',access:user.access,body:{}});
+    },
+    onboarding(user,finish=false) {
+      if (env.MB_FEATURE_V31_DB!=='1') return false;
+      return request('/rest/v1/rpc/moda_onboarding',{method:'POST',access:user.access,body:{finish}});
+    },
     async signup(data) {
       const result=await request(auth+'/signup'+redirect(data.callback),{ method:'POST',body:{
         email:data.email,password:data.password,data:{ display_name:data.name,terms_version:'2026-12' }
       } });
       return tokenSession(result);
+    },
+    async sendSignupCode(email, callback) {
+      await request(auth+'/resend'+redirect(callback),{ method:'POST',body:{ email,type:'signup' } }).catch(error=>{
+        if (error.status===429 || error.status>=500) throw error;
+      });
+    },
+    async verifyCode(email, token, kind) {
+      const type=kind==='recovery'?'recovery':'signup';
+      try {
+        const result=await request(auth+'/verify',{ method:'POST',body:{ email,token,type } });
+        const session=tokenSession(result);
+        assert(session && result.user?.email_confirmed_at && result.user.email?.toLowerCase()===email,
+          'Código inválido ou expirado. Solicite um novo código.',400);
+        return session;
+      } catch (error) {
+        if (error.status===429 || error.status>=500) throw error;
+        throw new AppError('Código inválido ou expirado. Solicite um novo código.',400);
+      }
     },
     async signin(data) {
       try {
@@ -90,7 +116,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
       if (!session.access) return null;
       try {
         const [entry,profile]=await Promise.all([request(auth+'/user',{access:session.access}),read('profile',{},session.access)]);
-        if (!entry?.id || profile?.id!==entry.id) return null;
+        if (!entry?.id || !entry.email_confirmed_at || profile?.id!==entry.id) return null;
         return { ...profile,email:entry.email,access:session.access };
       } catch (error) {
         if (error.status===401 || error.status===403) return null;

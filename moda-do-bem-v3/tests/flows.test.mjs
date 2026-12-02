@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { crc32, deflateSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { createLocal } from '../src/local.mjs';
 import { createHandler } from '../src/http.mjs';
@@ -61,15 +62,24 @@ test('sessões, formulários, isolamento, imagem e cancelamento',async t=>{
   assert.equal((await donor.post('/cadastro',{terms:'1',csrf:'invalido'})).status,403);
   await donor.send('/cadastro');
   assert.equal((await donor.post('/cadastro',{name:'Doador Teste',email:'doador@example.test',password})).status,400);
-  assert.equal((await donor.post('/cadastro',{name:'Doador Teste',email:'doador@example.test',password,terms:'1'})).status,303);
+  assert.equal((await donor.post('/cadastro',{name:'Doador Teste',email:'doador@example.test',password,password_confirmation:password,terms:'1',privacy:'1'})).status,303);
   assert.equal((await donor.send('/admin')).status,403);
   assert.equal((await donor.post('/admin/catalogo',{kind:'locais'})).status,403);
   await outsider.send('/cadastro');
-  assert.equal((await outsider.post('/cadastro',{name:'Outro Doador',email:'outro@example.test',password,terms:'1'})).status,303);
+  assert.equal((await outsider.post('/cadastro',{name:'Outro Doador',email:'outro@example.test',password,password_confirmation:password,terms:'1',privacy:'1'})).status,303);
   const item=donation();
   assert.equal((await donor.post('/doar',{...item,quantity:31,campaign:''})).status,400);
   const form=new FormData();
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZ1sAAAAASUVORK5CYII=','base64');
+  const chunk=(type,payload)=>{
+    const size=Buffer.alloc(4);
+    size.writeUInt32BE(payload.length);
+    const data=Buffer.concat([Buffer.from(type),payload]);
+    const crc=Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(data));
+    return Buffer.concat([size,data,crc]);
+  };
+  const header=Buffer.from([0,0,0,1,0,0,0,1,8,0,0,0,0]);
+  const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),chunk('IDAT',deflateSync(Buffer.from([0,0]))),chunk('IEND',Buffer.alloc(0))]);
   for (const [key,value] of Object.entries({...item,campaign:'',csrf:donor.cookies.mb_csrf})) form.set(key,value);
   form.set('photo',new File([png],'foto.png',{type:'image/png'}));
   const saved=await donor.send('/doar',{method:'POST',body:form});

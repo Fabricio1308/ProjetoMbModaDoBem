@@ -14,10 +14,10 @@ declare
   t jsonb;
 begin
   begin
-    insert into auth.users(id,email,raw_user_meta_data) values
-      (donor,'test-donor-'||donor||'@example.test','{"display_name":"Doador teste"}'),
-      (outsider,'test-other-'||outsider||'@example.test','{"display_name":"Outro teste"}'),
-      (manager,'test-staff-'||manager||'@example.test','{"display_name":"Equipe teste"}');
+    insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values
+      (donor,'test-donor-'||donor||'@example.test','{"display_name":"Doador teste"}',now()),
+      (outsider,'test-other-'||outsider||'@example.test','{"display_name":"Outro teste"}',now()),
+      (manager,'test-staff-'||manager||'@example.test','{"display_name":"Equipe teste"}',now());
     insert into auth.sessions(id,user_id,created_at,updated_at) values
       (ds,donor,now(),now()),(os,outsider,now(),now()),(ms,manager,now(),now());
     update public.profiles set role='admin' where id=manager;

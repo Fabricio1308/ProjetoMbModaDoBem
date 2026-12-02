@@ -84,6 +84,17 @@ export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('.
   };
 
   return {
+    supportsAchievements:true,
+    achievementEvents(user) {
+      return all(`SELECT 'donation' AS kind, coalesce(
+        (SELECT min(created_at) FROM donation_history WHERE donation_id=d.id AND status='approved'),d.created_at
+      ) AS date, d.quantity AS pieces,d.campaign FROM donations d WHERE d.user_id=? AND d.status='approved'
+      UNION ALL SELECT 'redemption',created_at,0,NULL FROM reward_redemptions WHERE user_id=?`,user.id,user.id);
+    },
+    onboarding(user,finish=false) {
+      if (finish) run('INSERT INTO user_onboarding VALUES (?,?) ON CONFLICT DO NOTHING',user.id,now());
+      return Boolean(get('SELECT 1 FROM user_onboarding WHERE user_id=?',user.id));
+    },
     mode:'local', close:() => db.close(),
     catalog,
     async signup(data) {

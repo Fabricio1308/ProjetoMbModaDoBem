@@ -5,6 +5,9 @@ import { timingSafeEqual } from 'node:crypto';
 import { AppError, assert, admin, staff, stages, roles, documents, text, uid, token, digest, identifier, emailField, passwordField, nameField, donationInput, adminInput, imageFile, today } from './domain.mjs';
 import * as v from './views.mjs';
 import { qrSvg } from './qr.mjs';
+import { calculateAchievements } from './achievements.mjs';
+import { authFlow, matchingPassword } from './auth-flow.mjs';
+import { authPage, codePage } from './auth-views.mjs';
 
 const DAY = 86400;
 const maxImage = 1048576;
@@ -13,14 +16,14 @@ const assetNames = readdir(staticRoot,{withFileTypes:true}).then(items=>new Set(
 const common = { 
   'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'same-origin',
   'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
-  'Content-Security-Policy':"default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  'Content-Security-Policy':"default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   'Cache-Control':'no-store'
 };
 const types={ '.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml',
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp' };
 const publicTitles={
   '/':'Início','/sobre':'Sobre nós','/novidades':'Novidades','/pontuacao':'Pontuação',
-  '/campanhas':'Campanhas','/pontos-de-coleta':'Pontos de coleta','/termos':'Termos de uso','/privacidade':'Privacidade'
+  '/campanhas':'Campanhas','/ajuda':'Central de ajuda','/pontos-de-coleta':'Pontos de coleta','/termos':'Termos de uso','/privacidade':'Privacidade'
 };
 const alias={
   '/index.html':'/','/indexLogin.php':'/','/doar.php':'/doar','/login.html':'/entrar','/registro.html':'/cadastro',
@@ -31,9 +34,10 @@ const alias={
 const titles={
   ...publicTitles,'/cadastro':'Cadastro','/entrar':'Entrar','/recuperar':'Recuperar senha','/redefinir':'Redefinir senha',
   '/auth/confirmar':'Confirmar e-mail','/conta':'Minha conta','/doar':'Cadastrar doação','/perfil':'Meu perfil',
-  '/recompensas':'Recompensas','/notificacoes':'Notificações','/admin':'Administração'
+  '/recompensas':'Recompensas','/conquistas':'Conquistas','/conquistas/certificado':'Certificado de participação','/notificacoes':'Notificações','/admin':'Administração'
 };
-const authPaths=new Set(['/entrar','/cadastro','/recuperar','/auth/confirmar']);
+const authPaths=new Set(['/entrar','/cadastro','/recuperar','/reenviar-confirmacao','/auth/confirmar']);
+const codeRoutes=new Map([['/verificar-email','signup'],['/recuperar/codigo','recovery']]);
 const notices={
   criada:'Sua conta foi criada.',confirme:'Se o e-mail puder ser cadastrado, você receberá as instruções de confirmação.',
   conta:'E-mail confirmado. Sua conta está pronta.',recuperacao:'Se houver uma conta elegível, enviaremos as instruções para o e-mail informado.',
@@ -46,7 +50,7 @@ const parseCookies=header=>{
   const values={};
   for (const segment of (header??'').split(';')) {
     const [name,value]=segment.trim().split('=');
-    if (['mb_access','mb_refresh','mb_csrf','mb_recovery'].includes(name) && /^[a-z0-9._~-]{1,4096}$/i.test(value??'')) values[name]=value;
+    if (['mb_access','mb_refresh','mb_csrf','mb_recovery','mb_pending'].includes(name) && /^[a-z0-9._~-]{1,4096}$/i.test(value??'')) values[name]=value;
   }
   return values;
 };
@@ -117,8 +121,9 @@ function csv(data) {
     ...data.map(row=>[row.protocol,row.category,row.condition,row.quantity,stages[row.status],row.awarded,v.date(row.created_at)])];
   return '\uFEFF'+rows.map(row=>row.map(cell).join(';')).join('\r\n');
 }
-export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false }={}) {
+export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false,authSecret,otpDigits,clock }={}) {
   const cloud=repo.mode==='supabase';
+  const flow=cloud?authFlow(authSecret,otpDigits,clock):null;
   const csrfPattern=/^[\da-f]{64}$/;
   return async function handle(request,remote='local') {
     const url=new URL(request.url);
@@ -133,7 +138,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
     const pushCookie=(name,value,age)=>headers.append('Set-Cookie',name+'='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(https?'; Secure':''));
     const saveSession=session=>{
       pushCookie('mb_access',session.access,session.age);
-      if (session.refresh) pushCookie('mb_refresh',session.refresh,7*DAY);
+      pushCookie('mb_refresh',session.refresh??'',session.refresh?7*DAY:0);
     };
     const clearSession=()=>{
       for (const name of ['mb_access','mb_refresh','mb_recovery']) pushCookie(name,'',0);
@@ -150,15 +155,28 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
     let user=null;
     let form={};
     const session={ access:cookies.mb_access,refresh:cookies.mb_refresh };
-    const cloudOptions={ cloud,destination:url.searchParams.get('destino')==='doar' };
+    const cloudOptions={ cloud,otp:Boolean(flow),destination:url.searchParams.get('destino')==='doar' };
+    let pending=flow?.open(cookies.mb_pending,csrf);
+    const savePending=state=>{ pending=state; pushCookie('mb_pending',flow.seal(state,csrf),1200); };
+    const callback=origin+'/auth/confirmar';
     const destination=cloudOptions.destination?'/doar':'/conta';
     const render=(body,status=200,message='',error=false,title=titles[path]??'Moda do Bem')=>
-      response(v.layout(title,body,{ path,user,csrf,origin:siteOrigin,message,error }),'text/html; charset=utf-8',status);
+      response(v.layout(title,body,{ path,user,csrf,origin:siteOrigin,message,error,achievements:repo.supportsAchievements }),'text/html; charset=utf-8',status);
     const timeout=()=>repo.rate(digest(path+'\0'+remote),15);
     const needLogin=()=>assert(user,'Entre na sua conta para continuar.',401);
     const needTeam=()=>assert(staff(user?.role),'Esta página é reservada à equipe.',403);
     const needManager=()=>assert(admin(user?.role),'Permissão administrativa necessária.',403);
-    const verifiedRecovery=()=>session.access&&constant(cookies.mb_recovery,digest(session.access));
+    const recoveryMarker=flow?.open(cookies.mb_recovery,csrf);
+    const verifiedRecovery=()=>session.access && constant(flow
+      ? (recoveryMarker?.kind==='reset'?recoveryMarker.proof:null)
+      : cookies.mb_recovery,digest(session.access));
+    const startReset=result=>{
+      const proof=digest(result.access);
+      saveSession({access:result.access,age:Math.min(result.age,600)});
+      pushCookie('mb_pending','',0);
+      pushCookie('mb_recovery',flow?flow.seal(flow.reset(proof),csrf):proof,600);
+      return redirect('/redefinir');
+    };
     const donationPath=/^\/doacoes\/([0-9a-f-]+)(?:\/(qr|imagem|cancelar))?$/i.exec(path);
 
     try {
@@ -193,23 +211,41 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         const fresh=await repo.refresh(session.refresh);
         if (fresh) { Object.assign(session,fresh); saveSession(fresh); user=await repo.session(session); }
       }
+      if (verifiedRecovery() && !['/redefinir','/sair'].includes(path)) {
+        return redirect('/redefinir');
+      }
       if (path.startsWith('/admin')) {
         if (!user && method!=='POST') return redirect('/entrar');
         needTeam();
       }
-      if (!user && method!=='POST' && (['/doar','/conta','/perfil','/avatar','/recompensas','/notificacoes'].includes(path)||donationPath)) {
+      if (!user && method!=='POST' && (['/doar','/conta','/perfil','/avatar','/recompensas','/notificacoes','/boas-vindas','/conquistas','/conquistas/certificado'].includes(path)||donationPath)) {
         return redirect(path==='/doar'?'/entrar?destino=doar':'/entrar');
       }
 
       if (method==='POST') {
         if (path==='/cadastro') {
           await timeout();
-          assert(form.terms==='1','Confirme que leu os termos e a política de privacidade.');
-          const result=await repo.signup({ name:nameField(form.name), email:emailField(form.email), password:passwordField(form.password), callback:origin+'/auth/confirmar' });
+          assert(form.terms==='1' && form.privacy==='1','Confirme os termos e a política de privacidade.');
+          const email=emailField(form.email);
+          const data={name:nameField(form.name),email,password:matchingPassword(form),callback};
+          let result;
+          try {
+            result=await repo.signup(data);
+          } catch (error) {
+            if (!flow || !['user_already_exists','email_exists','identity_already_exists'].includes(error.providerCode)) throw error;
+          }
+          if (flow) {
+            if (result?.access) {
+              await repo.signout(result);
+              throw new AppError('O cadastro por código está indisponível. Tente mais tarde.',503);
+            }
+            savePending(flow.begin('signup',email,cloudOptions.destination));
+            return redirect('/verificar-email');
+          }
           if (!result) return redirect('/entrar?status=confirme');
           if (session.access) await repo.signout(session);
           saveSession(result);
-          return redirect('/conta?status=criada');
+          return redirect(cloudOptions.destination?destination:'/conta?status=criada');
         }
         if (path==='/entrar') {
           await timeout();
@@ -217,12 +253,40 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           const result=await repo.signin({ email:emailField(form.email),password:form.password });
           if (session.access) await repo.signout(session);
           saveSession(result);
+          pushCookie('mb_recovery','',0);
           return redirect(destination);
         }
-        if (path==='/recuperar') {
+        if (path==='/recuperar' || path==='/reenviar-confirmacao') {
           await timeout();
-          await repo.recover(emailField(form.email),origin+'/auth/confirmar');
-          return redirect('/entrar?status=recuperacao');
+          const email=emailField(form.email);
+          const recovery=path==='/recuperar';
+          assert(recovery?cloud:flow,'Esta opção está indisponível.',404);
+          if (recovery) await repo.recover(email,callback);
+          else await repo.sendSignupCode(email,callback);
+          if (!flow) return redirect('/entrar?status=recuperacao');
+          savePending(flow.begin(recovery?'recovery':'signup',email,cloudOptions.destination));
+          return redirect(recovery?'/recuperar/codigo':'/verificar-email');
+        }
+        const codePath=path.replace(/\/reenviar$/,'');
+        const kind=codeRoutes.get(codePath);
+        if (kind) {
+          const start=kind==='recovery'?'/recuperar':'/reenviar-confirmacao';
+          if (!flow || pending?.kind!==kind) return redirect(start);
+          await timeout();
+          if (path.endsWith('/reenviar')) {
+            if (flow.wait(pending)) headers.set('Retry-After',String(flow.wait(pending)));
+            const next=flow.next(pending);
+            if (kind==='recovery') await repo.recover(pending.email,callback);
+            else await repo.sendSignupCode(pending.email,callback);
+            savePending(next);
+            return redirect(codePath);
+          }
+          const result=await repo.verifyCode(pending.email,flow.code(form.code),kind);
+          if (session.access && session.access!==result.access) await repo.signout(session);
+          if (kind==='recovery') return startReset(result);
+          saveSession(result);
+          pushCookie('mb_pending','',0);
+          return redirect(pending.donate?'/doar':'/boas-vindas');
         }
         if (path==='/auth/confirmar') {
           await timeout();
@@ -231,19 +295,23 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           assert(/^[a-z0-9_-]{20,250}$/i.test(hash)&&['email','signup','recovery','email_change'].includes(type),'Link inválido.',400);
           const result=await repo.verify(hash,type);
           if (session.access && session.access!==result.access) await repo.signout(session);
+          if (type==='recovery') return startReset(result);
           saveSession(result);
-          if (type==='recovery') { pushCookie('mb_recovery',digest(result.access),600); return redirect('/redefinir'); }
-          return redirect('/conta?status=conta');
+          pushCookie('mb_pending','',0);
+          return redirect(pending?.kind==='signup'&&pending.donate?'/doar':'/conta?status=conta');
         }
         if (path==='/redefinir') {
           needLogin();
           assert(cloud&&verifiedRecovery(),'Solicite um link válido para redefinir a senha.',403);
-          await repo.resetPassword(user,passwordField(form.password));
+          await repo.resetPassword(user,matchingPassword(form));
           clearSession();
           return redirect('/entrar?status=redefinida');
         }
         needLogin();
         switch (path) {
+          case '/boas-vindas':
+            await repo.onboarding?.(user,true);
+            return redirect('/conta');
           case '/sair':
             await repo.signout(session);
             clearSession();
@@ -281,7 +349,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             const target=text(form.target,12);
             assert(['received','reviewing','approved','rejected'].includes(target),'Status inválido.');
             await repo.transition(user,publicId(form.id),target,text(form.reason,300),target==='approved'?donationInput(form):null);
-            return redirect('/admin?status=analise');
+            return redirect('/admin?secao=doacoes&status=analise');
           }
           case '/admin/catalogo': {
             needManager();
@@ -320,11 +388,19 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       const show=body=>render(body,200,notice);
       if (path==='/') return show(v.home(await repo.catalog()));
       if (Object.hasOwn(publicTitles,path)) return show(v.publicPage(path,await repo.catalog(),text(url.searchParams.get('q'),80)));
+      if (codeRoutes.has(path)) {
+        const kind=codeRoutes.get(path);
+        if (!flow || pending?.kind!==kind) return redirect(kind==='recovery'?'/recuperar':'/reenviar-confirmacao');
+        return show(codePage(pending,csrf,flow.digits,flow.wait(pending)));
+      }
       if (authPaths.has(path) && path!=='/auth/confirmar') {
+        if (path==='/reenviar-confirmacao') assert(flow,'Esta opção está indisponível.',404);
         if (path==='/recuperar') assert(cloud,'Recuperação por e-mail indisponível no modo local.',503);
-        return user?redirect(destination):show(v.authPage(path,csrf,{},cloudOptions));
+        return user?redirect(destination):show(authPage(path,csrf,{},cloudOptions));
       }
       switch (path) {
+        case '/boas-vindas':
+          return show(v.welcome(user,csrf,await repo.onboarding?.(user)));
         case '/auth/confirmar': {
           assert(cloud,'Confirmação por e-mail indisponível no modo local.',503);
           headers.set('Referrer-Policy','no-referrer');
@@ -336,7 +412,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         }
         case '/redefinir':
           assert(cloud&&user&&verifiedRecovery(),'Solicite um link válido para redefinir a senha.',403);
-          return show(v.authPage(path,csrf,{},cloudOptions));
+          return show(authPage(path,csrf,{},cloudOptions));
         case '/doar':
           return show(v.donationPage(await repo.catalog(),csrf,uid(),{ campaign:text(url.searchParams.get('campanha'),80) }));
         case '/conta': {
@@ -346,7 +422,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         }
         case '/recompensas': {
           const [data,catalog]=await Promise.all([repo.dashboard(user),repo.catalog()]);
-          return show(v.rewardsPage(catalog,csrf,data.overview.balance,uid));
+          return show(v.rewardsPage(catalog,csrf,data.overview.balance,uid,url.searchParams.get('filtro')));
         }
         case '/perfil':
           return show(v.profilePage(user,csrf,cloud,repo.canDelete!==false));
@@ -356,12 +432,21 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           return response(file.bytes,file.type);
         }
         case '/notificacoes':
-          return show(v.notificationsPage(await repo.notifications(user),csrf));
+          return show(v.notificationsPage(await repo.notifications(user),csrf,url.searchParams.get('filtro')));
+        case '/conquistas':
+        case '/conquistas/certificado': {
+          assert(repo.supportsAchievements,'As conquistas ainda não estão disponíveis neste ambiente.',404);
+          const badges=calculateAchievements(await repo.achievementEvents(user));
+          if(path==='/conquistas')return show(v.achievementPage(badges));
+          const first=badges.find(badge=>badge.id==='first' && badge.unlockedAt);
+          assert(first,'O comprovante fica disponível após a primeira doação aprovada.',404);
+          return show(v.certificate(user,first.unlockedAt));
+        }
         case '/admin': {
-          const sub=text(url.searchParams.get('secao'),25)||'doacoes';
-          if (sub!=='doacoes') needManager();
+          const sub=text(url.searchParams.get('secao'),25)||'visao';
+          if (!['doacoes','visao'].includes(sub)) needManager();
           if (sub==='usuarios') assert(user.role==='superadmin','Permissão necessária.',403);
-          assert(Object.hasOwn(documents,sub)||['doacoes','vouchers','auditoria','usuarios'].includes(sub),'Seção não encontrada.',404);
+          assert(Object.hasOwn(documents,sub)||['visao','doacoes','vouchers','auditoria','usuarios'].includes(sub),'Seção não encontrada.',404);
           const filter=searchFilters(url);
           const [data,catalog]=await Promise.all([repo.adminView(user,filter),repo.catalog()]);
           return show(v.adminPage(user,data,csrf,{...filter,catalog},sub));
@@ -390,8 +475,10 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       const status=known?error.status:500;
       const message=known?error.message:'Ocorreu um erro ao concluir a solicitação. Tente novamente.';
       let content;
-      if ((authPaths.has(path)||path==='/redefinir') && path!=='/auth/confirmar' && status<500) {
-        content=v.authPage(path,csrf,form,cloudOptions);
+      if (flow && pending && codeRoutes.get(path.replace(/\/reenviar$/,''))===pending.kind) {
+        content=codePage(pending,csrf,flow.digits,flow.wait(pending),true);
+      } else if ((authPaths.has(path)||path==='/redefinir') && path!=='/auth/confirmar' && status<500) {
+        content=authPage(path,csrf,form,{...cloudOptions,errorField:error.field});
       } else if (path==='/doar'&&user&&status<500) {
         try { content=v.donationPage(await repo.catalog(),csrf,identifier(form.id)?form.id:uid(),form); } catch {}
       }
