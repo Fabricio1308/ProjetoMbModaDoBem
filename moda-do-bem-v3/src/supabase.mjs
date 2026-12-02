@@ -4,13 +4,13 @@ export function createSupabase(env=process.env, fetcher=fetch) {
   const base=(env.MB_SUPABASE_URL||'').replace(/\/+$/,'');
   const key=env.MB_SUPABASE_PUBLISHABLE_KEY;
   const secret=env.MB_SUPABASE_SECRET_KEY;
-  assert(/^https:\/\/[a-z0-9][a-z0-9.-]+(?::\d+)?$/i.test(base) && key,'Configure a URL HTTPS e a chave publicável do Supabase.',503);
+  assert(/^https:\/\/[a-z0-9][a-z0-9.-]+(?::\d+)?$/i.test(base) && key,'Configure a URL HTTPS e a chave public�vel do Supabase.',503);
   const bucket='moda-private';
   const auth='/auth/v1';
   async function request(path,options={}) {
     const { method='GET', access, body, bytes, mime, headers={}, raw=false, privileged=false }=options;
     const apiKey=privileged?secret:key;
-    assert(apiKey,'A integração necessária ainda não está configurada.',503);
+    assert(apiKey,'A integra��o necess�ria ainda n�o est� configurada.',503);
     const authHeader=access || (apiKey.startsWith('eyJ') ? apiKey : '');
     const response=await fetcher(base+path,{
       method,
@@ -18,7 +18,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
         ...(bytes!==undefined?{ 'Content-Type':mime }:body!==undefined?{ 'Content-Type':'application/json' }:{}) },
       body:bytes ?? (body===undefined?undefined:JSON.stringify(body)),
       signal:AbortSignal.timeout(12000)
-    }).catch(()=>{ throw new AppError('O serviço de dados está temporariamente indisponível.',503); });
+    }).catch(()=>{ throw new AppError('O servi�o de dados est� temporariamente indispon�vel.',503); });
     if (response.ok && raw) return { bytes:Buffer.from(await response.arrayBuffer()),type:response.headers.get('content-type')?.split(';')[0] };
     const value=await response.json().catch(()=>null);
     if (!response.ok) {
@@ -26,9 +26,9 @@ export function createSupabase(env=process.env, fetcher=fetch) {
       const sqlErrors={ '42501':403, P0002:404, P0001:409, '23505':409, '23514':400, '23503':400, '23502':400, '22P02':400, '22023':400 };
       const status=sqlErrors[code] ?? ([400,401,403,404,409,422,429].includes(response.status)?response.status:503);
       const message=['P0001','P0002','42501','22023'].includes(code) ? value.message :
-        status===429?'Muitas tentativas. Aguarde alguns minutos.':status===409?'Este registro já existe ou não está mais disponível.':
-        status===403?'Você não tem permissão para esta operação.':status===404?'Registro não encontrado.':
-        status===503?'O serviço de dados está temporariamente indisponível.':'Confira os dados e tente novamente.';
+        status===429?'Muitas tentativas. Aguarde alguns minutos.':status===409?'Este registro j� existe ou n�o est� mais dispon�vel.':
+        status===403?'Voc� n�o tem permiss�o para esta opera��o.':status===404?'Registro n�o encontrado.':
+        status===503?'O servi�o de dados est� temporariamente indispon�vel.':'Confira os dados e tente novamente.';
       throw Object.assign(new AppError(message,status),{ providerCode:code });
     }
     return value;
@@ -48,11 +48,11 @@ export function createSupabase(env=process.env, fetcher=fetch) {
   async function reauth(user,password) {
     try {
       const verified=await passwordGrant(user.email,password);
-      assert(verified?.access,'Senha atual inválida.',401);
+      assert(verified?.access,'Senha atual inv�lida.',401);
       return verified;
     } catch (error) {
       if (error.status===503 || error.status===429) throw error;
-      throw new AppError('Senha atual inválida.',401);
+      throw new AppError('Senha atual inv�lida.',401);
     }
   }
   const logout = (access,scope='local') => request(auth+'/logout?scope='+scope,{ method:'POST',access });
@@ -80,7 +80,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
   }
   const v4=env.MB_FEATURE_V4==='1'?{
     logisticsModule,
-    commerceModule: {
+    commerceModule: env.MB_FEATURE_V4_COMMERCE==='0'?null:{
       commercialRoles: user => commerce(user,'roles'),
       partners: user => commerce(user,'partners'),
       marketplace: (user,filters) => commerce(user,'marketplace',filters),
@@ -135,21 +135,21 @@ export function createSupabase(env=process.env, fetcher=fetch) {
         const result=await request(auth+'/verify',{ method:'POST',body:{ email,token,type } });
         const session=tokenSession(result);
         assert(session && result.user?.email_confirmed_at && result.user.email?.toLowerCase()===email,
-          'Código inválido ou expirado. Solicite um novo código.',400);
+          'C�digo inv�lido ou expirado. Solicite um novo c�digo.',400);
         return session;
       } catch (error) {
         if (error.status===429 || error.status>=500) throw error;
-        throw new AppError('Código inválido ou expirado. Solicite um novo código.',400);
+        throw new AppError('C�digo inv�lido ou expirado. Solicite um novo c�digo.',400);
       }
     },
     async signin(data) {
       try {
         const session=await passwordGrant(data.email,data.password);
-        assert(session,'E-mail ou senha inválidos, ou e-mail ainda não confirmado.',401);
+        assert(session,'E-mail ou senha inv�lidos, ou e-mail ainda n�o confirmado.',401);
         return session;
       } catch (error) {
         if (error.status===429 || error.status===503) throw error;
-        throw new AppError('E-mail ou senha inválidos, ou e-mail ainda não confirmado.',401);
+        throw new AppError('E-mail ou senha inv�lidos, ou e-mail ainda n�o confirmado.',401);
       }
     },
     async signout(session) {
@@ -182,11 +182,11 @@ export function createSupabase(env=process.env, fetcher=fetch) {
     async verify(hash,type) {
       try {
         const result=tokenSession(await request(auth+'/verify',{ method:'POST',body:{ token_hash:hash,type } }));
-        assert(result,'Link expirado ou já utilizado.',400);
+        assert(result,'Link expirado ou j� utilizado.',400);
         return result;
       } catch (error) {
         if (error.status===429 || error.status===503) throw error;
-        throw new AppError('Link expirado ou já utilizado. Solicite outro e-mail.',400);
+        throw new AppError('Link expirado ou j� utilizado. Solicite outro e-mail.',400);
       }
     },
     async rate() {
@@ -214,7 +214,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
       await logout(user.access,'global');
     },
     async deleteAccount(user,data) {
-      assert(secret && user.role==='donor','Exclusão indisponível para este perfil.',403);
+      assert(secret && user.role==='donor','Exclus�o indispon�vel para este perfil.',403);
       const verified=await reauth(user,data.password);
       const keys=[];
       const listObjects=prefix=>request('/storage/v1/object/list/'+bucket,{ method:'POST',access:verified.access,body:{prefix,limit:100,offset:0} });
@@ -227,7 +227,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
           const photos=await listObjects(user.id+'/donations');
           if (!photos.length) break;
           const paths=photos.filter(row=>row.id).map(row=>user.id+'/donations/'+row.name);
-          assert(paths.length,'Não foi possível excluir as imagens desta conta.',409);
+          assert(paths.length,'N�o foi poss�vel excluir as imagens desta conta.',409);
           await remove(paths);
         }
         await request(auth+'/admin/users/'+encodeURIComponent(user.id),{ method:'DELETE',privileged:true });
@@ -253,7 +253,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
     },
     async image(user,path) {
       const result=await request(storagePath(path).replace('/object/','/object/authenticated/'),{ access:user.access,raw:true });
-      assert(['image/png','image/jpeg'].includes(result.type),'Imagem não encontrada.',404);
+      assert(['image/png','image/jpeg'].includes(result.type),'Imagem n�o encontrada.',404);
       return result;
     }
   };
