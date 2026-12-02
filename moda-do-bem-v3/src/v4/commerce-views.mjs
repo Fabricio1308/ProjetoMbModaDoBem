@@ -2,7 +2,7 @@ import * as v from '../views.mjs';
 import { businessDay, cash, invoiceStatus } from './commerce-rules.mjs';
 import { scanner } from './donation-views.mjs';
 
-const state={review:'Em análise',approved:'Aprovada',rejected:'Recusada',suspended:'Suspensa',paused:'Pausada',
+const state={pending:'Aguardando emissão',review:'Em análise',approved:'Aprovada',rejected:'Recusada',suspended:'Suspensa',paused:'Pausada',
   superseded:'Substituída',active:'Ativo',used:'Utilizado',expired:'Expirado',cancelled:'Cancelado'};
 const card=(name,body)=>'<section class="card"><h2>'+v.h(name)+'</h2>'+body+'</section>';
 const opt=(values)=>Object.entries(values).map(([key,label])=>v.choice(key,label)).join('');
@@ -31,8 +31,10 @@ export function marketplacePage(data,csrf,uid,filters) {
 }
 export function walletPage(rows,csrf) {
   const items=rows.map(row=>card(row.label,'<p><strong>'+v.h(state[row.status])+'</strong> · '+v.number(row.points)+' pontos</p>'+
-    '<p>'+v.h(row.location)+' · '+v.h(row.city)+' · '+v.h(row.address)+'</p><p>'+v.h(row.conditions)+'</p><p>Validade até '+v.date(row.expires_on)+'</p>'+
-    (row.status==='active'?'<p class="protocol">'+v.h(row.code)+'</p><img class="qr" width="176" height="176" alt="QR Code do voucher" src="/carteira/'+v.h(row.id)+'/qr">':'')+
+    '<p>'+[row.location,row.city,row.address].filter(Boolean).map(v.h).join(' · ')+'</p><p>'+v.h(row.conditions)+'</p><p>'+(row.expires_on?'Validade até '+v.date(row.expires_on):'Sem data de vencimento informada')+'</p>'+
+    (row.status==='active'?'<p class="protocol">'+v.h(row.code)+'</p>'+
+      (/^VCH-[A-F0-9]{20}$/.test(row.code)?'<img class="qr" width="176" height="176" alt="QR Code do voucher" src="/carteira/'+(row.legacy?'legado/':'')+v.h(row.id)+'/qr">':''):'')+
+    (row.legacy&&row.status==='active'?'<p>Recompensa do programa. Apresente o código à equipe Moda do Bem.</p>':'')+
     (row.status==='active'&&row.refundable?v.form('/carteira/cancelar',csrf,v.hidden('id',row.id),'Cancelar voucher',{style:'secondary'}):'')+
     (row.restored?'<p>Pontos devolvidos ao extrato.</p>':'')+(row.used_at?'<p>Utilizado em '+v.date(row.used_at)+'</p>':''))).join('');
   return v.page('Carteira de vouchers','<div class="actions">'+v.btn('Explorar benefícios','/recompensas','secondary')+v.btn('Resgates anteriores','/conta#resgates','secondary')+

@@ -223,12 +223,25 @@ export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('.
         assert(profile(user.id).points>=reward.cost,'Saldo insuficiente para esse resgate.',409);
         const id = uid();
         run('UPDATE rewards SET stock=stock-1 WHERE id=?',rewardId);
-        run('INSERT INTO reward_redemptions(id,user_id,reward_id,request_id,label,cost,protocol,created_at) VALUES (?,?,?,?,?,?,?,?)',
-          id,user.id,rewardId,requestId,reward.name,reward.cost,'RES-'+token(8).toUpperCase(),now());
+        run('INSERT INTO reward_redemptions(id,user_id,reward_id,request_id,label,cost,protocol,created_at,voucher,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+          id,user.id,rewardId,requestId,reward.name,reward.cost,'RES-'+token(8).toUpperCase(),now(),'VCH-'+token(10).toUpperCase(),reward.expires_at);
         ledger(user.id,-reward.cost,'redemption',id);
-        notify(user.id,'Resgate solicitado','Acompanhe a emissão do voucher no seu histórico.','/conta#resgates');
+        notify(user.id,'Voucher disponível','Consulte o código na carteira.','/carteira');
         return id;
       });
+    },
+    legacyWallet(user) {
+      return all(`SELECT d.id,d.label,d.cost points,p.name location,r.description conditions,d.expires_at expires_on,
+        d.used_at,d.created_at redeemed_at,1 legacy,
+        CASE WHEN d.used_at IS NOT NULL THEN 'used' WHEN d.voucher IS NULL THEN 'pending' WHEN d.expires_at<? THEN 'expired' ELSE 'active' END status,
+        CASE WHEN d.used_at IS NULL AND (d.expires_at IS NULL OR d.expires_at>=?) THEN d.voucher END code
+        FROM reward_redemptions d JOIN rewards r ON r.id=d.reward_id LEFT JOIN partners p ON p.id=r.partner_id
+        WHERE d.user_id=? ORDER BY d.created_at DESC,d.id LIMIT 100`,today(),today(),user.id);
+    },
+    legacyWalletVoucher(user,id) {
+      const row=get('SELECT voucher code FROM reward_redemptions WHERE id=? AND user_id=? AND used_at IS NULL AND (expires_at IS NULL OR expires_at>=?)',id,user.id,today());
+      assert(/^VCH-[A-F0-9]{20}$/.test(row?.code??''),'Voucher indisponível.',404);
+      return row;
     },
     voucher(user,id,data) {
       checkAdmin(user);

@@ -239,6 +239,8 @@ export function createSupabase(env=process.env, fetcher=fetch) {
     donation:(id,user) => read('donation',{ id },user.access),
     donate:(user,item,file)=>withDonationImage(user,item,file,data=>write('donate',data,user)),
     transition:(user,id,target,reason,fields) => write('transition',{ id,target,reason,...fields },user),
+    legacyWallet:user=>request('/rest/v1/rpc/moda_legacy_wallet',{method:'POST',access:user.access,body:{}}),
+    legacyWalletVoucher:(user,id)=>request('/rest/v1/rpc/moda_legacy_wallet',{method:'POST',access:user.access,body:{redemption:id}}),
     redeem:(user,reward,requestId) => write('redeem',{ reward,request:requestId },user),
     voucher:(user,id,data) => write('voucher',{ id,...data },user),
     adminView:(user,filter) => read('admin',filter,user.access),

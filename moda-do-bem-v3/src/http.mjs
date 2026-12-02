@@ -416,7 +416,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             return redirect('/admin/operacao?status=analise');
           case '/recompensas':
             await repo.redeem(user,text(form.reward,80),publicId(form.request));
-            return redirect('/conta?status=resgate#resgates');
+            return redirect('/carteira?status=vale');
           case '/notificacoes':
             await repo.markRead(user,form.id?publicId(form.id):null);
             return redirect('/notificacoes');
@@ -512,8 +512,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         case '/beneficios':
           return redirect('/recompensas'+url.search);
         case '/carteira':
-          assert(commerce,'Página não encontrada.',404);
-          return render(commercial.walletPage(await commerce.wallet(user),csrf),200,notice,false,'Carteira de vouchers');
+          return render(commercial.walletPage([...(commerce?await commerce.wallet(user):[]),...await repo.legacyWallet(user)].sort((a,b)=>b.redeemed_at.localeCompare(a.redeemed_at)),csrf),200,notice,false,'Carteira de vouchers');
         case '/financeiro':
           assert(commerce,'Página não encontrada.',404);
           return render(commercial.financePage(await commerce.financeView(user),csrf),200,notice,false,'Financeiro');
@@ -583,6 +582,8 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         }
         default: {
           const voucherQr=/^\/carteira\/([a-f0-9-]+)\/qr$/i.exec(path);
+          const legacyQr=/^\/carteira\/legado\/([a-f0-9-]+)\/qr$/i.exec(path);
+          if(legacyQr) return response(qrSvg((await repo.legacyWalletVoucher(user,publicId(legacyQr[1]))).code),'image/svg+xml');
           if(voucherQr&&commerce) return response(qrSvg((await commerce.walletVoucher(user,publicId(voucherQr[1]))).code),'image/svg+xml');
           assert(donationPath&&!['cancelar','contestar'].includes(donationPath[2]),'Página não encontrada.',404);
           const row=await repo.donation(publicId(donationPath[1]),user);

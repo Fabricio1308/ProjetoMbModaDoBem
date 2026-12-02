@@ -40,7 +40,7 @@ export function layout(title,body,context) {
   const workspace=user&&['/conta','/doar','/perfil','/recompensas','/notificacoes','/conquistas','/beneficios','/carteira'].includes(path);
   if(workspace) {
     const links=[['Visão geral','/conta'],['Nova doação','/doar'],['Minhas doações','/conta#minhas-doacoes'],
-      ['Extrato de pontos','/conta#extrato'],['Recompensas','/recompensas'],...(commerce?[['Carteira','/carteira'],['Seja parceiro','/partners']]:[]),...(achievements?[['Conquistas','/conquistas']]:[]),['Notificações','/notificacoes'],['Meu perfil','/perfil']];
+      ['Extrato de pontos','/conta#extrato'],['Recompensas','/recompensas'],['Carteira','/carteira'],...(commerce?[['Seja parceiro','/partners']]:[]),...(achievements?[['Conquistas','/conquistas']]:[]),['Notificações','/notificacoes'],['Meu perfil','/perfil']];
     const items=links.map(([label,url])=>nav(label,url)).join('');
     body='<div class="container workspace"><aside><nav class="account-nav" aria-label="Área do doador">'+items+'</nav>'+
       '<details class="account-mobile"><summary>Área do doador</summary><nav aria-label="Área do doador">'+items+'</nav></details>'+
@@ -133,7 +133,7 @@ export function publicPage(path,catalog,query='') {
   if (path==='/privacidade') return page('Privacidade','<article class="card prose"><h2>Dados da sua conta</h2><p>Usamos nome e e-mail para administrar a conta e registrar doações e resgates. Fotos de perfil e da entrega são opcionais. O sistema restringe o acesso à sua conta e aos membros autorizados da equipe.</p>'+
     '<h2>Controle e exclusão</h2><p>Em Meu perfil, você pode atualizar os dados e solicitar a exclusão da conta. Registros operacionais podem ser mantidos de forma desvinculada da sua identidade para integridade do histórico.</p></article>');
   return page('Termos de uso','<article class="card prose"><h2>Doações</h2><p>Registre somente peças que você pode entregar e confira as instruções do ponto de coleta. A equipe avalia as peças antes de creditar os pontos.</p>'+
-    '<h2>Resgates</h2><p>As recompensas dependem do estoque e da autorização do parceiro emissor. O protocolo permite acompanhar a solicitação. O voucher válido é registrado separadamente pela equipe.</p></article>');
+    '<h2>Resgates</h2><p>As recompensas dependem do estoque e da autorização do parceiro emissor. O voucher é emitido no resgate e fica disponível na carteira.</p></article>');
 }
 export function stat(label,value) {
   return '<div class="metric"><span>'+h(label)+'</span><strong>'+number(value)+'</strong></div>';
