@@ -11,13 +11,20 @@ A versão evolui a V3.0 mantendo Node.js, HTML renderizado no servidor, SQLite p
 | Pontos e recompensas | Débito transacional e extrato | Regras preservadas, filtros, distinção de oferta encerrada e progresso de resgate | Testes locais de estoque, débito, concorrência e idempotência |
 | Onboarding e conquistas | Níveis básicos | Passos iniciais, sete conquistas derivadas de eventos e comprovante imprimível | Testes locais. Migrations em espera para implantação autorizada |
 | Central de ajuda e notificações | FAQ e lista | Central com explicações e filtros de lidas e não lidas | Build e contratos locais |
-| PostgreSQL, acessibilidade, performance | Revisões pendentes | Migrations incrementais e roteiro de validação atualizado | PostgreSQL isolado, métricas Lighthouse e auditoria integral ainda pendentes |
+| PostgreSQL, acessibilidade, performance | Revisões pendentes | Migrations incrementais e roteiro de validação atualizado | PostgreSQL isolado, Lighthouse na home local. Medição no ambiente hospedado e auditoria integral pendentes |
 
 Supabase Authentication, SMTP e configuração de redirecionamento precisam ser validados antes de ativar o código em um ambiente hospedado. Os dados de produção e as duas migrations anteriores foram preservados. Os pontos e os valores das recompensas seguem as regras existentes.
+
+
+## Testes executados
+
+O GitHub Actions passou em Node.js 24 e 26 e em Chromium. O teste de navegador verificou sete larguras de tela, cadastro, login, doação, leitura independente do QR, administração e o formulário sem JavaScript. As [capturas da V3.0 e da V3.1](https://github.com/Fabricio1308/ProjetoMbModaDoBem/actions/runs/46801588650) estão na execução dos testes.
+
+Uma execução do Lighthouse na home local, em perfil móvel, registrou 91 em desempenho, 100 em acessibilidade, 100 em boas práticas e 66 em SEO. A verificação de indexação reprovou porque a demonstração local bloqueia rastreamento. O LCP medido foi de 3,3 s, o CLS foi zero e o TBT foi de 150 ms. A medição cobre a home local. A revisão WCAG e a medição no ambiente hospedado seguem pendentes.
 
 ## Escopo restante
 
 - Testar SMTP em caixa autorizada, limites reais e concorrência em PostgreSQL.
-- Completar auditoria WCAG, Lighthouse e revisão visual em todos os módulos.
+- Completar auditoria WCAG, medir no ambiente hospedado e revisar visualmente todos os módulos.
 - Evoluir notificações de conquistas, mensageria de negócio, estatísticas administrativas e filtros avançados.
 - Avaliar tema escuro, PWA e OAuth quando a configuração existir.
