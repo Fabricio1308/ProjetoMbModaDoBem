@@ -251,11 +251,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           } catch (error) {
             if (!flow || !['user_already_exists','email_exists','identity_already_exists'].includes(error.providerCode)) throw error;
           }
-          if (flow) {
-            if (result?.access) {
-              await repo.signout(result);
-              throw new AppError('O cadastro por código está indisponível. Tente mais tarde.',503);
-            }
+          if (flow && !result?.access) {
             savePending(flow.begin('signup',email,cloudOptions.destination));
             return redirect('/verificar-email');
           }
