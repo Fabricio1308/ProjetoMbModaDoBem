@@ -107,7 +107,7 @@ export function partnersPage(data,csrf) {
 export function financePage(data,csrf) {
   const {charges,invoices,payments,merchants,privileged,fees,superadmin}=data;
   const amount=(label)=>field(label,'amount','','required inputmode="decimal" pattern="[0-9]+([,.][0-9]{1,2})?"');
-  const gross=charges.filter(row=>row.kind==='usage').reduce((sum,row)=>sum+row.cents,0);
+  const gross=charges.filter(row=>row.kind==='usage'&&!row.demonstration).reduce((sum,row)=>sum+row.cents,0);
   const credit=charges.filter(row=>row.kind==='credit').reduce((sum,row)=>sum-row.cents,0);
   const net=invoices.reduce((sum,row)=>sum+row.net_cents-row.paid_cents,0);
   const paid=invoices.reduce((sum,row)=>sum+row.paid_cents,0);
@@ -133,12 +133,14 @@ export function financePage(data,csrf) {
         amount('Valor recebido (R$)')+field('Referência de conciliação','reference')+v.field('Recebido em','received','date',businessDay()),
         'Registrar pagamento',row.id)):''));
   }).join('');
+  const demoTotal=charges.filter(row=>row.demonstration).reduce((sum,row)=>sum+row.cents,0);
   const chargeList=charges.map(row=>'<tr><td>'+v.date(row.business_on)+'</td><td>'+v.h(row.label??'Ajuste')+'</td><td>'+v.h(row.location??'')+
-    '</td><td>'+cash(row.cents)+'</td><td>'+v.h(row.kind==='credit'?'Estorno':row.invoice?'Faturado':'A faturar')+
+    '</td><td>'+cash(row.cents)+'</td><td>'+v.h(row.demonstration?'Demonstração · sem cobrança':row.kind==='credit'?'Estorno':row.invoice?'Faturado':'A faturar')+
     (privileged&&row.kind==='usage'?'<details><summary>Estornar</summary>'+work('/financeiro',csrf,'reverse',note('Justificativa','reason'),'Registrar estorno',row.id)+'</details>':'')+
     '</td></tr>').join('');
-  return v.page('Financeiro','<div class="v4-portal v4-stack">'+summary+roles+setup+'<h2>Cobranças</h2><div class="grid two">'+
+  return v.page('Financeiro','<div class="v4-portal v4-stack">'+summary+(demoTotal?'<p>Total demonstrativo, sem cobrança: '+cash(demoTotal)+'</p>':'')+roles+setup+'<h2>Cobranças</h2><div class="grid two">'+
     (billing||'<p>Nenhuma cobrança fechada.</p>')+'</div><h2>Lançamentos</h2>'+v.btn('Exportar CSV','/financeiro/exportar','secondary')+
     (chargeList?'<div class="v4-table" tabindex="0" role="region" aria-label="Tabela de lançamentos"><table><thead><tr><th>Data</th><th>Oferta</th><th>Unidade</th><th>Valor</th><th>Situação</th></tr></thead><tbody>'+
       chargeList+'</tbody></table></div>':'<p>Nenhum lançamento disponível.</p>')+'</div>','As taxas são geradas após a utilização. Pagamentos são conciliados após recebimento.');
 }
+
