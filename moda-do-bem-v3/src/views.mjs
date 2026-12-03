@@ -30,7 +30,8 @@ export function layout(title,body,context) {
   const priv = !['/','/sobre','/novidades','/pontos-de-coleta','/pontuacao','/campanhas','/ajuda','/privacidade','/termos'].includes(path);
   const nav = (label,href) => '<a href="'+href+'"'+(path===href?' aria-current="page"':'')+'>'+label+'</a>';
   const absolute=origin ? h(origin+path) : '';
-  const menu=nav('Como funciona','/#como-funciona')+nav('Pontos de coleta','/pontos-de-coleta')+nav('Pontuação','/pontuacao')+nav('Recompensas','/recompensas')+nav('Campanhas','/campanhas');
+  const homePage=path==='/';
+  const menu=homePage ? nav('Como funciona','#como-funciona')+nav('Destinos','#destinos')+nav('Recompensas','#recompensas')+nav('Pontos de coleta','#coleta') : nav('Como funciona','/#como-funciona')+nav('Pontos de coleta','/pontos-de-coleta')+nav('Pontuação','/pontuacao')+nav('Recompensas','/recompensas')+nav('Campanhas','/campanhas');
   const operations=v4&&(portals.some(row=>['inspector','school_manager'].includes(row.role)))?nav('Fiscal','/fiscal'):'';
   const opsAdmin=v4&&admin(user?.role)?nav('Operação','/admin/operacao'):'';
   const logisticsNav=logistics&&(admin(user?.role)||portals.some(row=>['logistics','inspector'].includes(row.role)))?nav('Logística','/logistica'):'';
@@ -53,47 +54,55 @@ export function layout(title,body,context) {
     '<title>'+h(title)+' | Moda do Bem</title><meta name="description" content="'+siteDescription+'">'+
     (priv?'<meta name="robots" content="noindex,nofollow">':'<meta property="og:title" content="'+h(title)+' | Moda do Bem"><meta property="og:description" content="'+siteDescription+'">'+
     (absolute?'<link rel="canonical" href="'+absolute+'"><meta property="og:image" content="'+h(origin)+'/static/roupas.jpg">':''))+
-    '<link rel="icon" href="/static/logo-moda-do-bem.svg"><link rel="stylesheet" href="/static/site.css"><script src="/static/site.js" defer></script>'+(v4?'<link rel="stylesheet" href="/static/v4.css"><script src="/static/v4.js" defer></script>':'')+(v4&&['/fiscal','/partners/validar'].includes(path)?'<script src="/static/qr-decoder.js" defer></script>':'')+'<link rel="stylesheet" href="/static/design.css"></head>'+
-    '<body><a class="skip" href="#conteudo">Ir para o conteúdo</a><header class="site-header"><div class="container header">'+brand+
-    '<nav class="desktop-nav" aria-label="Navegação principal">'+menu+'</nav><div class="header-actions">'+desktopAccount+'</div>'+
-    '<details class="mobile-nav"><summary><span aria-hidden="true">☰</span> Menu</summary><nav aria-label="Menu principal mobile">'+menu+account+'</nav></details>'+
+    '<link rel="icon" href="/static/logo-moda-do-bem.svg"><link rel="stylesheet" href="/static/site.css"><script src="/static/site.js" defer></script>'+(v4?'<link rel="stylesheet" href="/static/v4.css"><script src="/static/v4.js" defer></script>':'')+(v4&&['/fiscal','/partners/validar'].includes(path)?'<script src="/static/qr-decoder.js" defer></script>':'')+'<link rel="stylesheet" href="/static/design.css">'+
+    (homePage?'<link rel="stylesheet" href="/static/community.css">':'')+'</head><body'+(homePage?' class="community"':'')+'><a class="skip" href="#conteudo">Ir para o conteúdo</a><header class="site-header"><div class="container header">'+(homePage?brand.replace('</a>','<b>ModaDoBem</b></a>'):brand)+
+    '<nav class="desktop-nav" aria-label="Navegação principal">'+menu+'</nav><div class="header-actions">'+desktopAccount+(homePage?btn('Quero doar','/doar'):'')+'</div>'+
+    '<details class="mobile-nav"><summary><span aria-hidden="true">☰</span> Menu</summary><nav aria-label="Menu principal mobile">'+menu+account+(homePage?btn('Quero doar','/doar'):'')+'</nav></details>'+
     '</div></header>'+
     '<main id="conteudo" tabindex="-1">'+(message?'<div class="container"><p class="notice'+(error?' error':'')+'" role="'+(error?'alert':'status')+'">'+h(message)+'</p></div>':'')+
-    body+'</main><footer><div class="container footer">'+brand+'<div><strong>Moda do Bem</strong><p>Doação de roupas em Barueri, SP</p></div>'+
+    body+'</main>'+(homePage?communityFooter(brand,nav):'<footer><div class="container footer">'+brand+'<div><strong>Moda do Bem</strong><p>Doação de roupas em Barueri, SP</p></div>'+
     '<nav aria-label="Informações e redes">'+nav('Sobre nós','/sobre')+nav('Ajuda','/ajuda')+nav('Novidades','/novidades')+nav('Privacidade','/privacidade')+nav('Termos','/termos')+
-    '<a href="https://www.instagram.com/mb.modadobem/">Instagram</a></nav></div></footer></body></html>';
+    '<a href="https://www.instagram.com/mb.modadobem/">Instagram</a></nav></div></footer>')+'</body></html>';
 }
+function communityFooter(mark, nav) {
+  return `<footer class="community-end"><div class="container"><div>${mark}<strong>ModaDoBem</strong><p>Doação de roupas em Barueri, SP.</p></div>
+    <nav aria-label="Explore"><h2>Explore</h2>${nav('Doar roupas','/doar')}${nav('Pontuação','/pontuacao')}${nav('Recompensas','/recompensas')}${nav('Campanhas','/campanhas')}</nav>
+    <nav aria-label="Institucional"><h2>ModaDoBem</h2>${nav('Sobre nós','/sobre')}${nav('Novidades','/novidades')}${nav('Ajuda','/ajuda')}${nav('Instagram','https://www.instagram.com/mb.modadobem/')}</nav>
+    <nav aria-label="Informações legais"><h2>Informações</h2>${nav('Privacidade','/privacidade')}${nav('Termos de uso','/termos')}${nav('Pontos de coleta','/pontos-de-coleta')}</nav></div></footer>`;
+}
+
 export function home(catalog) {
-  const categories = list(catalog.categories.map(item => '<a class="card category" href="/doar">'+
-    (item.image?'<img src="/static/'+h(item.image)+'" alt="" width="62" height="62" loading="lazy">':'')+'<strong>'+h(item.label)+'</strong></a>'));
-  const pointCount = catalog.points.filter(row=>row.active).length;
-  const activeCampaigns = catalog.campaigns.filter(row=>row.starts_at<=today() && row.ends_at>=today()).slice(0,3);
-  return '<div class="home"><section class="hero"><div class="container hero-inner"><div class="hero-copy"><p class="eyebrow">Doação de roupas em Barueri, SP</p>'+
-    '<h1>Dê um novo destino <em>às suas roupas.</em></h1><p>Doe roupas que ainda podem ser usadas ou encaminhe peças desgastadas para reciclagem. Acompanhe a entrega e troque seus pontos por recompensas.</p>'+
-    '<div class="actions">'+btn('Quero doar','/doar')+btn('Ver pontos de coleta','/pontos-de-coleta','secondary')+'</div>'+
-    '<ul class="hero-modes"><li><span aria-hidden="true">♡</span> Doação social</li><li><span aria-hidden="true">♻</span> Reciclagem</li></ul></div>'+
-    '<figure><img src="/static/roupas.jpg" alt="Roupas dobradas e prontas para doação" width="1200" height="800" fetchpriority="high">'+
-    '<figcaption><div><strong>Pontos de coleta</strong><p>'+h(pointCount?number(pointCount)+(pointCount===1?' local disponível':' locais disponíveis'):'Consulte a disponibilidade')+'</p></div>'+
-    btn('Encontrar ponto','/pontos-de-coleta','secondary')+'</figcaption></figure></div></section><div class="container home-content">'+
-    section('Como funciona','<ol class="grid three donation-steps">'+list([
-      ['Cadastre suas peças','Escolha os tipos de roupa, quantas peças tem e o destino de cada grupo.'],
-      ['Leve ao ponto de coleta','Escolha um local que aceite suas peças. Mostre o QR Code ou o protocolo na entrega.'],
-      ['Receba pontos','A equipe confere as peças. Depois da aprovação, você pode usar seus pontos em recompensas.']
-    ].map(([title,copy],i)=>'<li class="card step"><span aria-hidden="true">'+(i+1)+'</span><h3>'+title+'</h3><p>'+copy+'</p></li>'))+'</ol>','como-funciona')+
-    section('O que você pode doar','<div class="grid four">'+categories+'</div>')+
-    section('Impacto do projeto','<div class="impact card"><div><h3>Mais tempo de uso para cada peça</h3><p>Roupas em condições de uso podem atender outras pessoas e permanecer em circulação.</p></div>'+
-    stat('Peças aprovadas',catalog.impact.pieces)+stat('Doações aprovadas',catalog.impact.donations)+'</div>')+
-    section('Campanhas em destaque',activeCampaigns.length?'<div class="grid three">'+list(activeCampaigns.map(campaignCard))+'</div>':
-      empty('Próximas campanhas','As campanhas aparecem aqui quando a equipe publicar o calendário.',btn('Ver campanhas','/campanhas','secondary')))+
-    section('Recompensas','<div class="grid two">'+list(catalog.rewards.slice(0,2).map(row=>'<div class="card"><h3>'+h(row.name)+'</h3><p>'+number(row.cost)+' pontos</p><p>'+h(row.active?'Consulte a disponibilidade na sua conta.':row.description)+'</p></div>'))+'</div>')+
-    (catalog.partners.length?section('Organizações parceiras','<div class="grid three">'+list(catalog.partners.map(p=>'<div class="card"><h3>'+h(p.name)+'</h3><p>'+h(p.description)+'</p>'+(p.website?link('Visitar site',p.website):'')+'</div>'))+'</div>'):'')+
-    section('Perguntas frequentes','<div class="faq">'+list([
+  const points=catalog.points.filter(row=>row.active);
+  const campaigns=catalog.campaigns.filter(row=>row.starts_at<=today() && row.ends_at>=today()).slice(0,3);
+  const instructions=[
+    ['Separe e escolha o destino','Separe por tipo e quantidade. Cadastre cada grupo para doação social ou reciclagem.'],
+    ['Entregue no ponto de coleta','Escolha um ponto ativo e apresente o QR Code ou protocolo na entrega.'],
+    ['Receba pontos e troque por recompensas','Após a conferência das peças, acompanhe os pontos na sua conta e escolha um benefício.']
+  ];
+  const photo=(name,alt)=>`<img loading="lazy" src="/static/community-${name}.jpg" alt="${alt}">`;
+  const destinations=[
+    ['social','Doação social','Roupas limpas e prontas para vestir podem atender outra pessoa da comunidade.','Uma mãe e uma criança com roupas dobradas'],
+    ['recycle','Reciclagem','Peças desgastadas podem ganhar outro uso. Confira os materiais aceitos no ponto de coleta.','Separação de jeans para reciclagem']
+  ];
+  const rewards=catalog.rewards.filter(row=>row.active).slice(0,2);
+  return `<div class="community-home">
+    <section class="handoff"><div class="handoff-image"><img src="/static/community-hero.jpg" alt="Duas mulheres compartilham uma pilha de roupas em um ponto de coleta" fetchpriority="high" width="1080" height="720"></div>
+    <div class="container"><div class="handoff-copy"><p class="locality">Barueri, SP</p><h1>O cuidado passa<br>de mão em mão<span>.</span></h1><p>Doe roupas para quem precisa ou encaminhe peças para reciclagem. Cada entrega aproxima pessoas e dá um novo destino ao que você já vestiu.</p><div class="actions">${btn('Quero doar →','/doar')}${link('Como funciona ↓','#como-funciona')}</div></div></div></section>
+    <div class="container community-body">
+    <section id="como-funciona" class="journey"><div><h2>Como funciona</h2><p>Do seu armário ao ponto de coleta, você acompanha cada etapa.</p></div><ol>${instructions.map(([title,desc],i)=>`<li><span aria-hidden="true">0${i+1}</span><div><h3>${title}</h3><p>${desc}</p></div></li>`).join('')}</ol></section>
+    <section id="destinos"><h2>Escolha o destino das suas roupas</h2><div class="destination-pair">${destinations.map(([key,title,desc,alt])=>`<a class="destination-story" href="/doar">${photo(key,alt)}<div><h3>${title}</h3><p>${desc}</p><strong>Doar roupas →</strong></div></a>`).join('')}</div>
+    <details class="community-detail"><summary>Quais tipos de roupa posso doar?</summary><div class="category-links">${catalog.categories.map(row=>link(row.label,'/doar')).join('')}</div></details></section>
+    <section class="reward-strip" id="recompensas"><div><h2>Pontos e recompensas</h2><p>Transforme os pontos das peças aprovadas em benefícios. O voucher fica na sua carteira para usar no parceiro.</p><div class="actions">${btn('Explorar recompensas','/recompensas','light')}${link('Consultar pontuação','/pontuacao')}</div></div>
+    <div class="ticket"><small>ModaDoBem</small><strong>Voucher</strong><span>${rewards.length?h(rewards[0].name)+' · '+number(rewards[0].cost)+' pontos':'Recompensas dos parceiros'}</span></div></section>
+    <section class="community-impact"><div><h2>Impacto social e ambiental</h2><p>A doação prolonga a vida das roupas e ajuda outras pessoas a se vestir. A reciclagem dá destino aos tecidos que perderam as condições de uso.</p><dl><div><dt>Peças aprovadas</dt><dd>${number(catalog.impact.pieces)}</dd></div><div><dt>Doações aprovadas</dt><dd>${number(catalog.impact.donations)}</dd></div></dl></div>${photo('impact','Voluntária em um espaço de triagem de roupas')}</section>
+    <section id="coleta" class="collection-story">${photo('collection','Ilustração de um coletor azul de roupas')}<div><h2>Parceiros e pontos de coleta</h2><p>Encontre onde entregar suas peças e consulte o endereço antes de sair.</p>${points.length?'<ul>'+points.slice(0,3).map(row=>'<li>'+h(row.name)+(row.city?' · '+h(row.city):'')+'</li>').join('')+'</ul>':'<p>Consulte o diretório para acompanhar a disponibilidade.</p>'}${btn('Ver pontos de coleta →','/pontos-de-coleta')}${catalog.partners.length?'<details class="community-detail"><summary>Organizações parceiras</summary>'+catalog.partners.map(row=>'<p><b>'+h(row.name)+'</b> '+h(row.description)+' '+(row.website?link('Visitar site',row.website):'')+'</p>').join('')+'</details>':''}</div></section>
+    <section class="community-campaign"><h2>Campanhas</h2>${campaigns.length?'<div class="grid three">'+campaigns.map(campaignCard).join('')+'</div>':'<p>Consulte o calendário das próximas ações de coleta.</p>'}${link('Ver todas as campanhas →','/campanhas')}</section>
+    ${section('Perguntas frequentes','<div class="faq">'+list([
       ['Quais peças posso doar?','Para doação social, separe roupas limpas em condições de uso. Para reciclagem, confira quais peças o seu ponto aceita.'],
       ['Quando os pontos entram na conta?','O crédito ocorre quando a equipe aprova a doação. Consulte o extrato na área do doador.'],
       ['Como encontro o ponto de coleta?','Na página Pontos de coleta, busque pela cidade ou pelo CEP e confira o status do local.'],
       ['Como funciona o resgate?','Ao resgatar uma recompensa disponível, você troca pontos por um voucher. Abra a carteira para consultar o código.']
-    ].map(([q,a])=>'<details class="card"><summary>'+q+'</summary><p>'+a+'</p></details>'))+'</div>')+
-    '<section class="card final-cta"><div><h2>Tem roupas para doar?</h2><p>Crie sua conta para acompanhar cada entrega.</p></div>'+btn('Criar conta','/cadastro','light')+'</section></div></div>';
+    ].map(([q,a])=>'<details class="card"><summary>'+q+'</summary><p>'+a+'</p></details>'))+'</div>')}</div></div>`;
 }
 export function campaignCard(row) {
   const tag = row.starts_at>today()?'Em breve':row.ends_at<today()?'Encerrada':'Em andamento';
@@ -360,5 +369,3 @@ function adminEditor(kind,definition,catalog,csrf,row) {
   return '<details class="card"><summary>'+h(row.name??row.label??'Novo registro')+'</summary>'+
     form('/admin/catalogo',csrf,hidden('kind',kind)+hidden('id',row.id)+fields,'Salvar')+'</details>';
 }
-
-
