@@ -92,16 +92,21 @@ try {
     return decoded;
   }
   await login('doador@example.test');
+  await responsive('pontuacao-modalidades','/pontuacao');
+  await page.locator('[data-points-simulator] [name=category]').selectOption('Camisetas');
+  await page.locator('[data-points-simulator] [name=destination]').selectOption('recycling');
+  await page.locator('[data-points-simulator] [name=quantity]').fill('3');
+  assert.match(await page.locator('[data-points-simulator] output').innerText(),/15 pontos estimados/);
   await responsive('v4-doacao','/doar');
   await page.setViewportSize({width:390,height:844});
   await page.goto(origin+'/doar');
   const started=performance.now();
+  assert.equal(await page.locator('[name=condition_0]').count(),0);
   await page.locator('[name=category_0]').selectOption('Camisetas');
   await page.locator('[name=quantity_0]').fill('2');
   await page.getByRole('button',{name:'Adicionar grupo'}).click();
   await page.locator('[name=category_1]').selectOption('Calças');
-  await page.locator('[name=condition_1]').selectOption('Inadequado para uso');
-  await page.locator('[name=destination_1]').selectOption('recycling');
+  await page.locator('[name=destination_1][value=recycling]').check();
   await page.locator('[name=quantity_1]').fill('1');
   await page.getByRole('button',{name:'Escolher local'}).click();
   await page.getByRole('button',{name:'Revisar doação'}).click();

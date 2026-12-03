@@ -95,6 +95,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
       saveFinance: (user,kind,data) => commerce(user,'saveFinance',{kind,data})
     },
     pointRoles:user=>operations(user,'roles'),
+    destinationRates:()=>request('/rest/v1/rpc/moda_destination_rates',{method:'POST',body:{}}),
     donationOptions:user=>operations(user,'options'),
     favoritePoint:(user,point,active)=>operations(user,'favorite',{point,active}),
     createDonation:(user,item,file)=>withDonationImage(user,item,file,data=>operations(user,'create',data)),

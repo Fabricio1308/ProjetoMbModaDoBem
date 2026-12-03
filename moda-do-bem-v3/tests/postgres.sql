@@ -28,8 +28,11 @@ begin
     t:=public.moda_read('admin','{}');
     if not (t ? 'audit') then raise exception 'Admin sem auditoria'; end if;
     perform set_config('request.jwt.claims',jsonb_build_object('sub',donor,'session_id',ds,'role','authenticated')::text,true);
-    perform public.moda_write('donate',jsonb_build_object('id',donation_id,'category','Camisetas','condition','Bom','quantity',30,'point','test-point'));
-    perform public.moda_write('donate',jsonb_build_object('id',refusal_id,'category','Camisetas','condition','Bom','quantity',1,'point','test-point'));
+    -- Simulate legacy records created before the destination migration.
+    insert into public.donations(id,user_id,category,condition,quantity,point,estimated) values
+      (donation_id,donor,'Camisetas','Bom',30,'test-point',600),
+      (refusal_id,donor,'Camisetas','Bom',1,'test-point',20);
+    insert into public.donation_history(donation_id,actor,status) values (donation_id,donor,'pending'),(refusal_id,donor,'pending');
     begin
       perform public.moda_write('transition',jsonb_build_object('id',donation_id,'target','received'));
       raise exception 'Doador alterou status de recebimento';

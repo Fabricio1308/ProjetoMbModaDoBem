@@ -48,17 +48,17 @@ test('V4 agrupa roupas, preserva pontos até a decisão e bloqueia fiscalizaçã
   v4.favoritePoint(donor,'ponto-2',true);
   assert.equal(v4.donationOptions(donor).points[1].favorite,true);
   const donation=repo.donation(id,donor);
-  assert.equal(donation.estimated,60);
+  assert.equal(donation.estimated,65);
   assert.equal(donation.quantity,5);
   assert.throws(()=>v4.findInspection(outsider,donation.protocol),{status:404});
   assert.throws(()=>repo.transition(root,id,'received',''),{status:409});
   const found=v4.findInspection(inspector,donation.protocol);
   assert.equal(found.items.length,2);
-  assert.equal(found.items[1].unit_points,0);
+  assert.equal(found.items[1].unit_points,10);
   const result={items:[{...saved,quantity:2,reason:'Peça não entregue'},{...recycled,quantity:0,reason:'Material não aceito'}],reason:'Conferência parcial'};
-  assert.deepEqual(v4.finalizeInspection(inspector,donation.protocol,result),{result:'partial',awarded:40});
+  assert.deepEqual(v4.finalizeInspection(inspector,donation.protocol,result),{result:'partial',awarded:30});
   assert.throws(()=>v4.finalizeInspection(inspector,donation.protocol,result),{status:409});
-  assert.equal(repo.dashboard(donor).overview.balance,40);
+  assert.equal(repo.dashboard(donor).overview.balance,30);
   assert.equal(repo.dashboard(donor).ledger.length,1);
   v4.openDispute(donor,id,'Conferir divergência');
   const [dispute]=v4.operationsAdmin(root).disputes;
@@ -66,6 +66,27 @@ test('V4 agrupa roupas, preserva pontos até a decisão e bloqueia fiscalizaçã
   assert.equal(v4.donationDetail(donor,repo.donation(id,donor)).dispute.status,'dismissed');
   v4.saveOperations(root,'member',{user_id:inspector.id,point:'ponto-1',role:'inspector',active:'0'});
   assert.throws(()=>v4.findInspection(inspector,donation.protocol),{status:404});
+});
+test('destinations preserve the registration rate and let the inspector split a group', async t=>{
+  const {repo,v4,root,donor,inspector}=await fixture(t);
+  const rates=v4.destinationRates();
+  assert.equal(rates.length,7);
+  const id=v4.createDonation(donor,{id:uid(),point:'ponto-1',items:[{category:'Camisetas',destination:'social',quantity:4}]});
+  const row=repo.donation(id,donor);
+  assert.equal(row.estimated,60);
+  v4.saveOperations(root,'destination_rate',{category:'Camisetas',social_points:'90',recycling_points:'80'});
+  v4.saveOperations(root,'destination_rate',{category:'meias',name:'Meias',social_points:'4',recycling_points:'2'});
+  assert.equal(v4.destinationRates().find(x=>x.id==='meias').social,4);
+  const review={items:[{category:'Camisetas',destination:'recycling',quantity:1,split_quantity:2,reason:'Uma peça está rasgada'}],reason:'Uma peça recusada'};
+  assert.equal(v4.findInspection(inspector,row.protocol).destinationRules.Camisetas.social,15);
+  assert.deepEqual(v4.finalizeInspection(inspector,row.protocol,review),{result:'partial',awarded:35});
+  assert.throws(()=>v4.finalizeInspection(inspector,row.protocol,review),{status:409});
+  assert.equal(repo.dashboard(donor).overview.balance,35);
+  const detail=v4.donationDetail(donor,repo.donation(id,donor));
+  assert.equal(detail.items[0].quantity,4);
+  assert.deepEqual(detail.inspection.items.map(x=>[x.origin_position,x.destination,x.quantity]),[[0,'recycling',1],[0,'social',2]]);
+  const recycle=v4.createDonation(donor,{id:uid(),point:'ponto-1',items:[{category:'Camisetas',destination:'recycling',quantity:2}]});
+  assert.equal(repo.donation(recycle,donor).estimated,160);
 });
 test('V4 menu e doação real funcionam pelo HTTP e usam CSRF',async t=>{
   const {repo,credentials}=await fixture(t);
@@ -136,7 +157,7 @@ test('V4 parceiro, voucher e faturamento usam versões, taxa fixa atômica e Pix
   assert.equal((await handler(new Request('http://localhost/beneficios?cidade=Barueri',{headers}))).headers.get('location'),'/recompensas?cidade=Barueri');
   const voucher=c.redeemOffer(donor,version.id,request);
   assert.equal(c.redeemOffer(donor,version.id,request),voucher);
-  assert.equal(repo.dashboard(donor).overview.balance,140);
+  assert.equal(repo.dashboard(donor).overview.balance,90);
   assert.equal(c.financeView(partner).charges.length,0);
   assert.throws(()=>c.financeView(inspector),{status:403});
   const code=c.walletVoucher(donor,voucher).code;
@@ -168,6 +189,6 @@ test('V4 parceiro, voucher e faturamento usam versões, taxa fixa atômica e Pix
   c.saveCommerce(partner,'fee_accept',{merchant,id:c.partners(partner).fees[0].id});
   const refundable=c.redeemOffer(donor,revised.id,uid());
   c.cancelVoucher(donor,refundable);
-  assert.equal(repo.dashboard(donor).overview.balance,140);
+  assert.equal(repo.dashboard(donor).overview.balance,90);
   assert.equal(c.financeView(partner).charges.length,1);
 });

@@ -1,0 +1,44 @@
+[
+  [
+    "Camisetas",
+    "Camisetas",
+    5,
+    15
+  ],
+  [
+    "Calças",
+    "Calças",
+    10,
+    20
+  ],
+  [
+    "Moletons",
+    "Moletons",
+    15,
+    30
+  ],
+  [
+    "Vestidos",
+    "Vestidos",
+    10,
+    25
+  ],
+  [
+    "shorts-bermudas",
+    "Shorts e bermudas",
+    5,
+    15
+  ],
+  [
+    "casacos-jaquetas",
+    "Casacos e jaquetas",
+    15,
+    35
+  ],
+  [
+    "outras-roupas",
+    "Outras roupas",
+    5,
+    10
+  ]
+]

@@ -46,6 +46,12 @@ export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('.
       (ignore ? 'NOTHING' : 'UPDATE SET '+keys.filter(key => key !== 'id').map(key => key+'=excluded.'+key).join(',')), ...bind);
   }
   for (const item of categorySeed) upsert('categories',item,true);
+  if (!get("SELECT 1 FROM pragma_table_info('v4_inspection_items') WHERE name='origin_position'"))
+    db.exec('ALTER TABLE v4_inspection_items ADD COLUMN origin_position INTEGER');
+  for (const [id,label,recycling,social] of JSON.parse(readFileSync(new URL('./v4/destination-seed.json',import.meta.url),'utf8'))) {
+    upsert('categories',{id,label,active:true,rates:{Ruim:0,Regular:0,Bom:0,Ótimo:0}},true);
+    run('INSERT OR IGNORE INTO v42_rates VALUES (?,?,?)',id,recycling,social);
+  }
   for (const item of rewardSeed) upsert('rewards',item,true);
   upsert('collection_points',historicalPoint,true);
   const dummyHash = passwordHash(token());
@@ -267,7 +273,14 @@ export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('.
       if (filter.status in stages) { criteria.push('d.status=?'); args.push(filter.status); }
       const match = criteria.length ? ' WHERE '+criteria.join(' AND ') : '';
       const data = {
-        donations: all('SELECT d.*,p.name AS donor FROM donations d LEFT JOIN profiles p ON p.id=d.user_id'+match+' ORDER BY d.created_at DESC LIMIT 25 OFFSET ?',...args,filter.offset??0),
+        donations: all('SELECT d.*,p.name AS donor FROM donations d LEFT JOIN profiles p ON p.id=d.user_id'+match+' ORDER BY d.created_at DESC LIMIT 25 OFFSET ?',...args,filter.offset??0).map(row=>{
+          if(!enableV4)return row;
+          const items=all('SELECT destination,quantity FROM v4_inspection_items WHERE donation_id=? UNION ALL SELECT destination,quantity FROM v4_donation_items WHERE donation_id=? AND NOT EXISTS(SELECT 1 FROM v4_inspections WHERE donation_id=?)',row.id,row.id,row.id);
+          const pieces={};
+          for(const item of items)pieces[item.destination]=(pieces[item.destination]??0)+item.quantity;
+          const snapshot=get('SELECT 1 FROM v42_donation_rules WHERE donation_id=?',row.id);
+          return {...row,condition:snapshot?null:row.condition,destination_pieces:pieces};
+        }),
         overview: { ...get("SELECT count(*) AS total,count(*) FILTER(WHERE status IN ('pending','received','reviewing')) AS pending,count(*) FILTER(WHERE status='approved') AS approved,count(*) FILTER(WHERE status='rejected') AS rejected,coalesce(sum(quantity) FILTER(WHERE status='approved'),0) AS pieces,coalesce(sum(awarded),0) AS credits FROM donations"),
           ...get('SELECT count(*) AS rewards,count(voucher) AS issued,coalesce(sum(cost),0) AS spent FROM reward_redemptions'),
           users:get('SELECT count(*) AS n FROM profiles').n,

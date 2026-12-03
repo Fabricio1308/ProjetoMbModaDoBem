@@ -21,25 +21,26 @@ export function parseReview(form, count) {
     condition: form['condition_' + index],
     destination: form['destination_' + index],
     quantity: form['quantity_' + index],
+    split_quantity: form['split_' + index],
     reason: form['reason_' + index]
   }));
 }
-export function groupInput(item, allowZero = false) {
+export function groupInput(item, allowZero = false, destinationOnly = false) {
   const category = text(item?.category, 80);
-  const condition = text(item?.condition, 24);
+  const condition = destinationOnly?'':text(item?.condition, 24);
   const destination = text(item?.destination, 15);
   const quantity = Number(item?.quantity);
   assert(Number.isSafeInteger(quantity) && quantity >= (allowZero ? 0 : 1) && quantity <= maxPieces &&
     item?.quantity !== '' && item?.quantity !== null, 'Informe uma quantidade válida.');
-  assert(category && Object.hasOwn(destinations, destination) && conservation.includes(condition), 'Confira categoria, conservação e destinação.');
-  assert(destination === 'recycling' || conditions.includes(condition), 'Peças inadequadas para uso devem ser avaliadas para reciclagem.');
+  assert(category && Object.hasOwn(destinations, destination) && (destinationOnly||conservation.includes(condition)), 'Confira categoria, conservação e destinação.');
+  assert(destinationOnly || destination === 'recycling' || conditions.includes(condition), 'Peças inadequadas para uso devem ser avaliadas para reciclagem.');
   return { category, condition, destination, quantity };
 }
-export function normalizeGroups(groups, limit) {
+export function normalizeGroups(groups, limit, destinationOnly=false) {
   assert(Array.isArray(groups) && groups.length > 0 && groups.length <= maxGroups, 'Inclua de 1 a 12 grupos de roupas.');
   const grouped = new Map();
   for (const item of groups) {
-    const group = groupInput(item);
+    const group = groupInput(item,false,destinationOnly);
     const key = JSON.stringify([group.category, group.condition, group.destination]);
     if (grouped.has(key)) grouped.get(key).quantity += group.quantity;
     else grouped.set(key, group);

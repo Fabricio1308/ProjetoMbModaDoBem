@@ -102,7 +102,7 @@ export function publicPage(path,catalog,query='') {
     btn('Pontos de coleta','/pontos-de-coleta','secondary')+btn('Pontuação','/pontuacao','secondary')+
     btn('Minhas doações','/conta#minhas-doacoes','secondary')+'</div><div class="faq">'+
     [['codigo','O código não chegou','Confira o endereço, o spam e o lixo eletrônico. Volte à tela do código e aguarde a contagem para reenviar.'],
-    ['doar','Como faço uma doação?','Escolha a categoria, informe o estado das roupas e selecione um ponto ativo. Guarde o protocolo e apresente-o na entrega.'],
+    ['doar','Como faço uma doação?','Escolha os tipos de roupa, a destinação e um ponto ativo. Guarde o protocolo e apresente-o na entrega.'],
     ['pontos','Quando recebo pontos?','O saldo muda após a equipe aprovar a doação. Acompanhe os créditos no seu extrato.'],
     ['recompensa','Como resgato uma recompensa?','Entre na conta, confira os pontos, a validade e a disponibilidade e confirme o resgate.'],
     ['cancelar','Como cancelo uma doação?','Abra suas doações e use Cancelar enquanto a entrega ainda estiver pendente.'],
@@ -190,7 +190,7 @@ export function welcome(user,csrf,done=false) {
 export function donationDetail(row,catalog,csrf,user) {
   return page('Acompanhar doação','<div class="grid two"><section class="card"><h2>Comprovante de registro</h2><p class="protocol">'+h(row.protocol)+'</p>'+
     '<button type="button" class="button secondary" data-copy="'+h(row.protocol)+'" hidden>Copiar protocolo</button><span aria-live="polite" data-copy-status></span>'+
-    '<p>'+h(labelFor(catalog.categories,row.category))+' · '+number(row.quantity)+' peça(s) · '+h(row.condition)+'</p>'+
+    '<p>'+h(labelFor(catalog.categories,row.category))+' · '+number(row.quantity)+' peça(s)'+(row.condition?h(' · '+row.condition):'')+'</p>'+
     '<p>'+h(labelFor(catalog.points,row.point))+' · '+date(row.created_at)+'</p><p>'+status(row.status)+'</p>'+
     '<p>'+number(row.estimated)+' pontos estimados'+(row.status==='approved'?' · '+number(row.awarded)+' creditados':'')+'</p>'+
     '<img class="qr" src="/doacoes/'+h(row.id)+'/qr" width="145" height="145" alt="Código QR do protocolo '+h(row.protocol)+'">'+

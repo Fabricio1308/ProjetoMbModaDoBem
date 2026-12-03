@@ -122,8 +122,8 @@ function csv(data) {
     if (/^[=+\-@\t\r\n]/.test(s)) s="'"+s;
     return '"'+s.replaceAll('"','""')+'"';
   };
-  const rows=[['Protocolo','Categoria','Estado da peça','Quantidade','Status','Pontos creditados','Data'],
-    ...data.map(row=>[row.protocol,row.category,row.condition,row.quantity,stages[row.status],row.awarded,v.date(row.created_at)])];
+  const rows=[['Protocolo','Categoria','Conservação histórica','Quantidade','Doação social','Reciclagem','Status','Pontos creditados','Data'],
+    ...data.map(row=>[row.protocol,row.category,row.condition,row.quantity,row.destination_pieces?.social,row.destination_pieces?.recycling,stages[row.status],row.awarded,v.date(row.created_at)])];
   return '\uFEFF'+rows.map(row=>row.map(cell).join(';')).join('\r\n');
 }
 export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false,authSecret,otpDigits,clock }={}) {
@@ -467,6 +467,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       const notice=Object.hasOwn(notices,url.searchParams.get('status'))?notices[url.searchParams.get('status')]:'';
       const show=body=>render(body,200,notice);
       if (path==='/') return show(v.home(await repo.catalog()));
+      if (path==='/pontuacao'&&v4) return show(pilot.pointsPage(await v4.destinationRates()));
       if (Object.hasOwn(publicTitles,path)) return show(v.publicPage(path,await repo.catalog(),text(url.searchParams.get('q'),80)));
       if (codeRoutes.has(path)) {
         const kind=codeRoutes.get(path);

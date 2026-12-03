@@ -43,7 +43,7 @@ export function logisticsPage(data,linked,user,csrf,filters) {
     const past=(history.find(row=>row.id===item.id)?.events??[]).map(row=>'<li>'+v.date(row.created_at)+' · '+v.h(row.kind)+
       (row.value===null?'':' · '+v.h(row.value)+'%')+(row.note?' · '+v.h(row.note):'')+'</li>').join('');
     return card(item.name,'<p>'+v.h(item.point_name)+' · '+v.h(destinations[item.destination])+' · '+v.number(item.capacity)+' '+v.h(item.unit)+'</p>'+
-      '<p><strong>'+v.number(item.occupancy)+'% ocupado</strong> · Estimativa manual</p>'+
+      '<p><strong>'+v.number(item.occupancy)+'% ocupado</strong> · Estimativa manual</p><p>'+v.number(item.inspected_pieces??0)+' peças aprovadas nesta modalidade no ponto</p>'+
       (item.status==='active'&&canInspect(item.point)?form(csrf,'occupancy',v.select('Estimativa rápida','preset',
         pick({0:'Vazio',25:'25%',50:'50%',75:'75%',90:'90%',100:'Lotado'},String(item.occupancy)),'data-occupancy')+
         numeric('Ocupação personalizada (%)','percent',item.occupancy,0,100)+v.field('Observação','note','text','','maxlength="300"'),'Atualizar ocupação',item.id)+
