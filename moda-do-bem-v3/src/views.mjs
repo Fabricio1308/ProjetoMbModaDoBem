@@ -30,13 +30,16 @@ export function layout(title,body,context) {
   const priv = !['/','/sobre','/novidades','/pontos-de-coleta','/pontuacao','/campanhas','/ajuda','/privacidade','/termos'].includes(path);
   const nav = (label,href) => '<a href="'+href+'"'+(path===href?' aria-current="page"':'')+'>'+label+'</a>';
   const absolute=origin ? h(origin+path) : '';
-  const menu=nav('Como funciona','/#como-funciona')+nav('Campanhas','/campanhas')+nav('Pontos de coleta','/pontos-de-coleta')+nav('Recompensas','/recompensas')+nav('Ajuda','/ajuda');
+  const menu=nav('Como funciona','/#como-funciona')+nav('Pontos de coleta','/pontos-de-coleta')+nav('Pontuação','/pontuacao')+nav('Recompensas','/recompensas')+nav('Campanhas','/campanhas');
   const operations=v4&&(portals.some(row=>['inspector','school_manager'].includes(row.role)))?nav('Fiscal','/fiscal'):'';
   const opsAdmin=v4&&admin(user?.role)?nav('Operação','/admin/operacao'):'';
   const logisticsNav=logistics&&(admin(user?.role)||portals.some(row=>['logistics','inspector'].includes(row.role)))?nav('Logística','/logistica'):'';
-  const partnerNav=commerce&&(admin(user?.role)||portals.some(row=>['merchant','store_staff','finance'].includes(row.role)))?nav('Partners','/partners'):'';
-  const account=user?operations+opsAdmin+logisticsNav+partnerNav+nav('Minha conta','/conta')+(staff(user.role)?nav('Administração','/admin'):'')+form('/sair',csrf,'','Sair'):
-    nav('Entrar','/entrar')+btn('Criar conta','/cadastro','secondary');
+  const partnerNav=commerce&&(admin(user?.role)||portals.some(row=>['merchant','store_staff','finance'].includes(row.role)))?nav('Parceiros','/partners'):'';
+  const privLinks=operations+opsAdmin+logisticsNav+partnerNav+(staff(user?.role)?nav('Administração','/admin'):'');
+  const accountHome=nav('Minha conta','/conta');
+  const logout=user?form('/sair',csrf,'','Sair'):'';
+  const account=user?privLinks+accountHome+logout:nav('Entrar','/entrar')+btn('Criar conta','/cadastro','secondary');
+  const desktopAccount=user?accountHome+(privLinks?'<details class="workspace-menu"><summary>Áreas</summary><nav aria-label="Áreas da conta">'+privLinks+'</nav></details>':'')+logout:account;
   const workspace=user&&['/conta','/doar','/perfil','/recompensas','/notificacoes','/conquistas','/beneficios','/carteira'].includes(path);
   if(workspace) {
     const links=[['Visão geral','/conta'],['Nova doação','/doar'],['Minhas doações','/conta#minhas-doacoes'],
@@ -50,9 +53,9 @@ export function layout(title,body,context) {
     '<title>'+h(title)+' | Moda do Bem</title><meta name="description" content="'+siteDescription+'">'+
     (priv?'<meta name="robots" content="noindex,nofollow">':'<meta property="og:title" content="'+h(title)+' | Moda do Bem"><meta property="og:description" content="'+siteDescription+'">'+
     (absolute?'<link rel="canonical" href="'+absolute+'"><meta property="og:image" content="'+h(origin)+'/static/roupas.jpg">':''))+
-    '<link rel="icon" href="/static/logo-moda-do-bem.svg"><link rel="stylesheet" href="/static/site.css"><script src="/static/site.js" defer></script>'+(v4?'<link rel="stylesheet" href="/static/v4.css"><script src="/static/v4.js" defer></script>':'')+(v4&&['/fiscal','/partners/validar'].includes(path)?'<script src="/static/qr-decoder.js" defer></script>':'')+'</head>'+
+    '<link rel="icon" href="/static/logo-moda-do-bem.svg"><link rel="stylesheet" href="/static/site.css"><script src="/static/site.js" defer></script>'+(v4?'<link rel="stylesheet" href="/static/v4.css"><script src="/static/v4.js" defer></script>':'')+(v4&&['/fiscal','/partners/validar'].includes(path)?'<script src="/static/qr-decoder.js" defer></script>':'')+'<link rel="stylesheet" href="/static/design.css"></head>'+
     '<body><a class="skip" href="#conteudo">Ir para o conteúdo</a><header class="site-header"><div class="container header">'+brand+
-    '<nav class="desktop-nav" aria-label="Navegação principal">'+menu+'</nav><div class="header-actions">'+account+'</div>'+
+    '<nav class="desktop-nav" aria-label="Navegação principal">'+menu+'</nav><div class="header-actions">'+desktopAccount+'</div>'+
     '<details class="mobile-nav"><summary><span aria-hidden="true">☰</span> Menu</summary><nav aria-label="Menu principal mobile">'+menu+account+'</nav></details>'+
     '</div></header>'+
     '<main id="conteudo" tabindex="-1">'+(message?'<div class="container"><p class="notice'+(error?' error':'')+'" role="'+(error?'alert':'status')+'">'+h(message)+'</p></div>':'')+
@@ -65,16 +68,18 @@ export function home(catalog) {
     (item.image?'<img src="/static/'+h(item.image)+'" alt="" width="62" height="62" loading="lazy">':'')+'<strong>'+h(item.label)+'</strong></a>'));
   const pointCount = catalog.points.filter(row=>row.active).length;
   const activeCampaigns = catalog.campaigns.filter(row=>row.starts_at<=today() && row.ends_at>=today()).slice(0,3);
-  return '<div class="home"><section class="hero"><div class="container hero-inner"><div class="hero-copy"><p class="eyebrow">Doação de roupas em Barueri</p>'+
-    '<h1>Roupas paradas.<br><em>Novas histórias.</em></h1><p>Doe as peças que você já não usa. Acompanhe a entrega e veja o que sua contribuição ajuda a construir.</p>'+
-    '<div class="actions">'+btn('Quero doar','/doar')+btn('Ver pontos de coleta','/pontos-de-coleta','hero-link')+'</div></div>'+
-    '<figure><img src="/static/roupas.jpg" alt="Roupas coloridas separadas para doação" width="1200" height="800" fetchpriority="high">'+
-    '<figcaption><span>Pontos de coleta</span>'+link(pointCount?'Consultar pontos disponíveis':'Consultar disponibilidade em Barueri','/pontos-de-coleta')+'</figcaption></figure></div></section><div class="container home-content">'+
-    section('Como funciona','<div class="grid three">'+list([
-      ['Cadastre suas peças','Informe a categoria, o estado e a quantidade de roupas que você quer doar.'],
-      ['Combine a entrega','Selecione um ponto disponível e apresente o protocolo na entrega.'],
-      ['Acompanhe seus pontos','A equipe confere a doação. Após a aprovação, os pontos entram no seu extrato.']
-    ].map(([title,copy],i)=>'<article class="card step"><span aria-hidden="true">'+(i+1)+'</span><h3>'+title+'</h3><p>'+copy+'</p></article>'))+'</div>','como-funciona')+
+  return '<div class="home"><section class="hero"><div class="container hero-inner"><div class="hero-copy"><p class="eyebrow">Doação de roupas em Barueri, SP</p>'+
+    '<h1>Dê um novo destino <em>às suas roupas.</em></h1><p>Doe roupas que ainda podem ser usadas ou encaminhe peças desgastadas para reciclagem. Acompanhe a entrega e troque seus pontos por recompensas.</p>'+
+    '<div class="actions">'+btn('Quero doar','/doar')+btn('Ver pontos de coleta','/pontos-de-coleta','secondary')+'</div>'+
+    '<ul class="hero-modes"><li><span aria-hidden="true">♡</span> Doação social</li><li><span aria-hidden="true">♻</span> Reciclagem</li></ul></div>'+
+    '<figure><img src="/static/roupas.jpg" alt="Roupas dobradas e prontas para doação" width="1200" height="800" fetchpriority="high">'+
+    '<figcaption><div><strong>Pontos de coleta</strong><p>'+h(pointCount?number(pointCount)+(pointCount===1?' local disponível':' locais disponíveis'):'Consulte a disponibilidade')+'</p></div>'+
+    btn('Encontrar ponto','/pontos-de-coleta','secondary')+'</figcaption></figure></div></section><div class="container home-content">'+
+    section('Como funciona','<ol class="grid three donation-steps">'+list([
+      ['Cadastre suas peças','Escolha os tipos de roupa, quantas peças tem e o destino de cada grupo.'],
+      ['Leve ao ponto de coleta','Escolha um local que aceite suas peças. Mostre o QR Code ou o protocolo na entrega.'],
+      ['Receba pontos','A equipe confere as peças. Depois da aprovação, você pode usar seus pontos em recompensas.']
+    ].map(([title,copy],i)=>'<li class="card step"><span aria-hidden="true">'+(i+1)+'</span><h3>'+title+'</h3><p>'+copy+'</p></li>'))+'</ol>','como-funciona')+
     section('O que você pode doar','<div class="grid four">'+categories+'</div>')+
     section('Impacto do projeto','<div class="impact card"><div><h3>Mais tempo de uso para cada peça</h3><p>Roupas em condições de uso podem atender outras pessoas e permanecer em circulação.</p></div>'+
     stat('Peças aprovadas',catalog.impact.pieces)+stat('Doações aprovadas',catalog.impact.donations)+'</div>')+
@@ -83,10 +88,10 @@ export function home(catalog) {
     section('Recompensas','<div class="grid two">'+list(catalog.rewards.slice(0,2).map(row=>'<div class="card"><h3>'+h(row.name)+'</h3><p>'+number(row.cost)+' pontos</p><p>'+h(row.active?'Consulte a disponibilidade na sua conta.':row.description)+'</p></div>'))+'</div>')+
     (catalog.partners.length?section('Organizações parceiras','<div class="grid three">'+list(catalog.partners.map(p=>'<div class="card"><h3>'+h(p.name)+'</h3><p>'+h(p.description)+'</p>'+(p.website?link('Visitar site',p.website):'')+'</div>'))+'</div>'):'')+
     section('Perguntas frequentes','<div class="faq">'+list([
-      ['Quais peças posso doar?','Consulte as categorias aceitas. As peças precisam estar limpas e em condições de uso.'],
+      ['Quais peças posso doar?','Para doação social, separe roupas limpas em condições de uso. Para reciclagem, confira quais peças o seu ponto aceita.'],
       ['Quando os pontos entram na conta?','O crédito ocorre quando a equipe aprova a doação. Consulte o extrato na área do doador.'],
       ['Como encontro o ponto de coleta?','Na página Pontos de coleta, busque pela cidade ou pelo CEP e confira o status do local.'],
-      ['Como funciona o resgate?','Os pontos são descontados ao solicitar uma recompensa disponível. O voucher aparece quando a equipe registra a emissão autorizada.']
+      ['Como funciona o resgate?','Ao resgatar uma recompensa disponível, você troca pontos por um voucher. Abra a carteira para consultar o código.']
     ].map(([q,a])=>'<details class="card"><summary>'+q+'</summary><p>'+a+'</p></details>'))+'</div>')+
     '<section class="card final-cta"><div><h2>Tem roupas para doar?</h2><p>Crie sua conta para acompanhar cada entrega.</p></div>'+btn('Criar conta','/cadastro','light')+'</section></div></div>';
 }
@@ -140,7 +145,7 @@ export function stat(label,value) {
 }
 export function chart(rows,label) {
   const max=Math.max(1,...rows.map(row=>row.pieces));
-  return rows.length?'<div class="chart" aria-label="'+h(label)+'">'+list(rows.map(row=>'<div><span>'+h(row.month)+'</span><meter min="0" max="'+max+'" value="'+h(row.pieces)+'"></meter><strong>'+number(row.pieces)+'</strong></div>'))+'</div>':'<p>O gráfico aparece após a primeira doação aprovada.</p>';
+  return rows.length?'<div class="chart" aria-label="'+h(label)+'">'+list(rows.map(row=>'<div class="chart-row" tabindex="0" aria-label="'+h(row.month)+': '+number(row.pieces)+' peças aprovadas"><span>'+h(row.month)+'</span><meter aria-label="Peças aprovadas em '+h(row.month)+'" min="0" max="'+max+'" value="'+h(row.pieces)+'"></meter><strong>'+number(row.pieces)+'</strong></div>'))+'</div>':'<p>O gráfico aparece após a primeira doação aprovada.</p>';
 }
 export function donationFields(catalog,values={},options={}) {
   const cats=catalog.categories.filter(row=>row.active || row.id===values.category);
@@ -214,7 +219,7 @@ export function dashboard(user,data,catalog,csrf,filters) {
   return page('Minha conta','<div class="dashboard-tools"><div class="actions">'+btn('Nova doação','/doar')+btn('Recompensas','/recompensas','secondary')+
     btn('Notificações'+(data.unread?' ('+number(data.unread)+')':''),'/notificacoes','secondary')+'</div>'+
     '<a class="profile" href="/perfil">'+(user.avatar_key?'<img class="avatar" width="44" height="44" src="/avatar" alt="">':'')+'Meu perfil</a></div>'+
-    '<div class="metrics account-metrics">'+stat('Saldo em pontos',o.balance)+stat('Doações registradas',o.total)+stat('Peças doadas',o.pieces)+stat('Pendentes',o.pending)+
+    '<div class="metrics account-metrics">'+'<article class="metric primary-metric"><span>Saldo em pontos</span><strong>'+number(o.balance)+'</strong></article>'+stat('Doações registradas',o.total)+stat('Peças doadas',o.pieces)+stat('Pendentes',o.pending)+
     stat('Aprovadas',o.approved)+stat('Resgates',o.redemptions)+'</div><div class="grid two spaced"><section class="card"><h2>Minha contribuição</h2>'+chart(o.months,'Peças aprovadas por mês')+
     '</section><section class="card"><h2>'+h(level.label)+'</h2><p>'+number(level.total)+' pontos recebidos em doações aprovadas</p>'+
     (level.next?'<label>Próximo nível '+h(level.next)+'<progress max="'+level.target+'" value="'+level.total+'"></progress></label>':'<p>Nível máximo alcançado.</p>')+
@@ -355,4 +360,5 @@ function adminEditor(kind,definition,catalog,csrf,row) {
   return '<details class="card"><summary>'+h(row.name??row.label??'Novo registro')+'</summary>'+
     form('/admin/catalogo',csrf,hidden('kind',kind)+hidden('id',row.id)+fields,'Salvar')+'</details>';
 }
+
 

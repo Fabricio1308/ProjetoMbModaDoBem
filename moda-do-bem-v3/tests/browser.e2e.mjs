@@ -26,7 +26,7 @@ async function start(directory,port) {
 let browser;
 try {
   const origin=await start(process.cwd(),3194);
-  browser=await chromium.launch();
+  browser=await chromium.launch(process.env.MB_CHROME_CHANNEL?{channel:process.env.MB_CHROME_CHANNEL}:{});
   const desktop=await browser.newContext({viewport:{width:1440,height:1000}});
   const page=await desktop.newPage();
   const capture=async name=>page.screenshot({path:output+'/'+name+'.png',fullPage:true});

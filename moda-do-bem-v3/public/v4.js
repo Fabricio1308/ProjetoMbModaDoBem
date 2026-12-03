@@ -192,3 +192,17 @@ for(const total of document.querySelectorAll('[data-review-total]')) {
   form.addEventListener('input',update);
   update();
 }
+
+if(navigator.clipboard){
+  for(const button of document.querySelectorAll('[data-copy-voucher]')){
+    button.hidden=false;
+    button.addEventListener('click',async()=>{
+      const card=button.closest('section.card');
+      const status=card.querySelector('[data-copy-result]');
+      try{
+        await navigator.clipboard.writeText(card.querySelector('[data-voucher-code]').textContent.trim());
+        status.textContent='Código copiado.';
+      }catch{status.textContent='Selecione o código para copiar.';}
+    });
+  }
+}

@@ -76,7 +76,7 @@ export function donationDetail(data,catalog,csrf,id,canDispute) {
     '<p>'+v.h(dispute.reason)+'</p>'+(dispute.resolution?'<p>'+v.h(dispute.resolution)+'</p>':'')+'</section>':'')+action+'</div>';
 }
 export function scanner(action,csrf,label,pattern) {
-  return '<section class="card"><h2>Ler QR Code</h2>'+v.form(action,csrf,v.field(label,'code','text','','required autocomplete="off" maxlength="24" pattern="'+pattern+'"')+
+  return '<section class="card scan-panel"><h2>Ler QR Code</h2>'+v.form(action,csrf,v.field(label,'code','text','','required autocomplete="off" maxlength="24" pattern="'+pattern+'"')+
     '<div class="actions">'+button('Abrir câmera','data-camera-start hidden')+button('Fechar câmera','data-camera-stop hidden')+'</div>'+
     '<video class="v4-camera" playsinline muted hidden></video><p role="status" data-camera-status>Você também pode digitar o código.</p>',
     'Consultar',{attrs:'data-qr-form'})+'</section>';

@@ -4,7 +4,7 @@ import { scanner } from './donation-views.mjs';
 
 const state={pending:'Aguardando emissão',review:'Em análise',approved:'Aprovada',rejected:'Recusada',suspended:'Suspensa',paused:'Pausada',
   superseded:'Substituída',active:'Ativo',used:'Utilizado',expired:'Expirado',cancelled:'Cancelado'};
-const card=(name,body)=>'<section class="card"><h2>'+v.h(name)+'</h2>'+body+'</section>';
+const card=(name,body,kind='')=>'<section class="card '+kind+'"><h2>'+v.h(name)+'</h2>'+body+'</section>';
 const opt=(values)=>Object.entries(values).map(([key,label])=>v.choice(key,label)).join('');
 const records=(values,selected='',label='name')=>values.map(item=>v.choice(item.id,item[label],selected)).join('');
 const field=(label,name,value='',attrs='required')=>v.field(label,name,'text',value,attrs);
@@ -17,11 +17,11 @@ export function marketplacePage(data,csrf,uid,filters) {
   const pageUrl=number=>'/recompensas?'+new URLSearchParams(Object.fromEntries(Object.entries({cidade:filters.city,categoria:filters.category,cep:filters.cep,unidade:filters.store,busca:filters.query,pagina:number}).filter(([,value])=>value)));
   const paging=(filters.page>1?v.btn('Anterior',pageUrl(filters.page-1),'secondary'):'')+(data.items.length>24?v.btn('Próxima',pageUrl(filters.page+1),'secondary'):'');
   const items=data.items.slice(0,24).map(item=>card(item.name,
-    '<p>'+v.h(item.merchant_name)+' · '+v.h(item.store_name)+' · '+v.h(item.city)+' · '+v.h(item.category)+'</p><p>'+v.h(item.description)+'</p>'+
+    '<p class="offer-meta"><span>'+v.h(item.category)+'</span> '+v.h(item.merchant_name||item.store_name)+' · '+v.h(item.city)+'</p><p>'+v.h(item.description)+'</p>'+
     '<p><strong>'+v.number(item.cost)+' pontos</strong> · Disponível até '+v.date(item.expires_on)+'</p>'+
     details('Ver condições', '<p>'+v.h(item.terms)+'</p>')+
     (item.stock>0&&data.balance>=item.cost?v.form('/beneficios',csrf,v.hidden('version',item.id)+v.hidden('request',uid()),'Resgatar benefício'):
-      '<p>'+(!item.stock?'Oferta esgotada.':'Saldo insuficiente.')+'</p>'))).join('');
+      '<p>'+(!item.stock?'Oferta esgotada.':'Saldo insuficiente.')+'</p>'),'offer-card')).join('');
   const search='<form action="/recompensas" method="get" class="grid two">'+field('Buscar oferta ou loja','busca',filters.query,'maxlength="100"')+field('Priorizar cidade','cidade',filters.city,'maxlength="80"')+
     field('Categoria','categoria',filters.category,'maxlength="80"')+field('CEP ou prefixo','cep',filters.cep,'inputmode="numeric" maxlength="9"')+
     v.submit('Buscar benefícios','secondary')+'</form>';
@@ -30,13 +30,13 @@ export function marketplacePage(data,csrf,uid,filters) {
     '<div class="grid two">'+(items||'<p>Nenhuma oferta publicada corresponde à busca.</p>')+'</div>'+paging+'</div>';
 }
 export function walletPage(rows,csrf) {
-  const items=rows.map(row=>card(row.label,'<p><strong>'+v.h(state[row.status])+'</strong> · '+v.number(row.points)+' pontos</p>'+
+  const items=rows.map(row=>card(row.label,'<p class="voucher-state"><span class="status '+(row.status==='active'?'approved':row.status==='used'?'received':'cancelled')+'">'+v.h(state[row.status])+'</span> '+v.number(row.points)+' pontos</p>'+
     '<p>'+[row.location,row.city,row.address].filter(Boolean).map(v.h).join(' · ')+'</p><p>'+v.h(row.conditions)+'</p><p>'+(row.expires_on?'Validade até '+v.date(row.expires_on):'Sem data de vencimento informada')+'</p>'+
-    (row.status==='active'?'<p class="protocol">'+v.h(row.code)+'</p>'+
+    (row.status==='active'?'<p class="protocol" data-voucher-code>'+v.h(row.code)+'</p><div class="voucher-copy"><button type="button" class="button secondary" data-copy-voucher hidden>Copiar código</button><span role="status" data-copy-result></span></div>'+
       (/^VCH-[A-F0-9]{20}$/.test(row.code)?'<img class="qr" width="176" height="176" alt="QR Code do voucher" src="/carteira/'+(row.legacy?'legado/':'')+v.h(row.id)+'/qr">':''):'')+
     (row.legacy&&row.status==='active'?'<p>Recompensa do programa. Apresente o código à equipe Moda do Bem.</p>':'')+
     (row.status==='active'&&row.refundable?v.form('/carteira/cancelar',csrf,v.hidden('id',row.id),'Cancelar voucher',{style:'secondary'}):'')+
-    (row.restored?'<p>Pontos devolvidos ao extrato.</p>':'')+(row.used_at?'<p>Utilizado em '+v.date(row.used_at)+'</p>':''))).join('');
+    (row.restored?'<p>Pontos devolvidos ao extrato.</p>':'')+(row.used_at?'<p>Utilizado em '+v.date(row.used_at)+'</p>':''),'voucher-card')).join('');
   return v.page('Carteira de vouchers','<div class="actions">'+v.btn('Explorar benefícios','/recompensas','secondary')+v.btn('Resgates anteriores','/conta#resgates','secondary')+
     '</div><div class="grid two">'+(items||'<p>Seus vouchers aparecerão aqui após o resgate.</p>')+'</div>');
 }
@@ -143,4 +143,3 @@ export function financePage(data,csrf) {
     (chargeList?'<div class="v4-table" tabindex="0" role="region" aria-label="Tabela de lançamentos"><table><thead><tr><th>Data</th><th>Oferta</th><th>Unidade</th><th>Valor</th><th>Situação</th></tr></thead><tbody>'+
       chargeList+'</tbody></table></div>':'<p>Nenhum lançamento disponível.</p>')+'</div>','As taxas são geradas após a utilização. Pagamentos são conciliados após recebimento.');
 }
-
