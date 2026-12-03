@@ -9,7 +9,7 @@ export function localCommerce({get,all,run,transaction,ledger,log,notify}) {
   const canUse=(user,store)=>owner(user,store.merchant)||Boolean(get('SELECT 1 FROM v4_store_members WHERE store=? AND user_id=? AND active=1',store.id,user.id));
   const finance=user=>user.role==='superadmin'||Boolean(get('SELECT 1 FROM v4_finance_members WHERE user_id=? AND active=1',user.id));
   const statusFor=v=>v.status==='active'&&v.expires_on<businessDay()?'expired':v.status;
-  const version=id=>get(`SELECT v.*,o.store,s.merchant,m.status AS merchant_status,s.active AS store_active
+  const version=id=>get(`SELECT v.*,o.active_version,o.store,s.merchant,m.status AS merchant_status,s.active AS store_active
     FROM v4_offer_versions v JOIN v4_offers o ON o.id=v.offer_id JOIN v4_stores s ON s.id=o.store JOIN v4_merchants m ON m.id=s.merchant WHERE v.id=?`,id);
   const paymentTotal=invoice=>get('SELECT coalesce(sum(cents),0) AS total FROM v4_payments WHERE invoice=?',invoice).total;
   function feeFor(row,day) {
@@ -63,12 +63,18 @@ export function localCommerce({get,all,run,transaction,ledger,log,notify}) {
   const listings=(user,filters)=>{
     const date=businessDay();
     return all(`SELECT v.id,v.offer_id,v.name,v.description,v.category,v.terms,v.cost,v.stock,v.expires_on,s.name AS store_name,
-      s.city,s.region,s.cep,s.id AS store_id FROM v4_offer_versions v JOIN v4_offers o ON o.active_version=v.id
+      m.name AS merchant_name,m.id AS merchant,s.id AS store,s.city,s.region,s.cep,s.id AS store_id FROM v4_offer_versions v JOIN v4_offers o ON o.active_version=v.id
       JOIN v4_stores s ON s.id=o.store JOIN v4_merchants m ON m.id=s.merchant
       WHERE m.status='approved' AND s.active=1 AND v.status='approved' AND v.starts_on<=? AND v.expires_on>=?
-      ORDER BY CASE WHEN lower(s.city)=lower(?) THEN 0 ELSE 1 END,s.city,v.name LIMIT 200`,date,date,text(filters.city,80))
+      ORDER BY CASE WHEN lower(s.city)=lower(?) THEN 0 ELSE 1 END,s.city,v.name,v.id`,date,date,text(filters.city,80)||get('SELECT p.city FROM v4_preferences f JOIN collection_points p ON p.id=f.last_point WHERE f.user_id=?',user.id)?.city||'')
+      .filter(row=>{
+        const fee=feeFor(row,date);
+        const matches=!filters.query||[row.name,row.merchant_name,row.store_name,row.description,row.category].join(' ').toLowerCase().includes(filters.query.toLowerCase());
+        return matches&&fee&&get('SELECT 1 FROM v4_fee_acceptance WHERE merchant=? AND fee=?',row.merchant,fee.id);
+      })
       .filter(row=>(!filters.category||row.category.toLowerCase().includes(filters.category.toLowerCase()))&&
-        (!filters.cep||row.cep.startsWith(filters.cep.replace(/\D/g,'')))&&(!filters.store||row.store_id===filters.store));
+        (!filters.cep||row.cep.startsWith(filters.cep.replace(/\D/g,'')))&&(!filters.store||row.store_id===filters.store))
+      .slice(24*((filters.page||1)-1),24*((filters.page||1)-1)+25);
   };
   return {
     commercialRoles(user) {
@@ -102,14 +108,14 @@ export function localCommerce({get,all,run,transaction,ledger,log,notify}) {
         if(last)return last.id;
         const row=version(versionId);
         const date=businessDay();
-        assert(row&&row.status==='approved'&&row.merchant_status==='approved'&&row.store_active&&row.stock>0&&
+        assert(row&&row.active_version===row.id&&row.status==='approved'&&row.merchant_status==='approved'&&row.store_active&&row.stock>0&&
           row.starts_on<=date&&date<=row.expires_on,'Oferta indisponível.',409);
         const used=get(`SELECT count(*) AS amount FROM v4_vouchers a JOIN v4_offer_versions v ON v.id=a.version
           WHERE a.donor=? AND v.offer_id=? AND (a.status='used' OR a.status='active' AND a.expires_on>=?)`,user.id,row.offer_id,date).amount;
         assert(used<row.per_user,'Você atingiu o limite de resgates para esta oferta.',409);
         assert(get('SELECT points FROM profiles WHERE id=?',user.id).points>=row.cost,'Saldo insuficiente.',409);
         const fee=feeFor(row,date);
-        assert(!fee||get('SELECT 1 FROM v4_fee_acceptance WHERE merchant=? AND fee=?',row.merchant,fee.id),'Condição comercial aguardando aceite.',409);
+        assert(fee&&get('SELECT 1 FROM v4_fee_acceptance WHERE merchant=? AND fee=?',row.merchant,fee.id),'Condição comercial aguardando aceite.',409);
         const expires=[plusDays(date,row.validity_days),row.expires_on].sort()[0];
         const id=uid(),code='VCH-'+token(10).toUpperCase();
         run('UPDATE v4_offer_versions SET stock=stock-1 WHERE id=?',row.id);
@@ -217,6 +223,7 @@ export function localCommerce({get,all,run,transaction,ledger,log,notify}) {
             const validity=whole(data.validity,1,365,'Informe de 1 a 365 dias de validade.');
             const perUser=whole(data.per_user,1,100,'Informe o limite por usuário.');
             if(!old)run('INSERT INTO v4_offers(id,store) VALUES (?,?)',id,store.id);
+            for(const {id:adminId} of all("SELECT id FROM profiles WHERE role IN ('admin','superadmin')")) notify(adminId,'Oferta aguardando aprovação',name,'/partners');
             const revision=uid();
             run(`INSERT INTO v4_offer_versions(id,offer_id,name,description,category,terms,cost,stock,starts_on,expires_on,
                  validity_days,per_user,refundable,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'review',?)`,
@@ -236,6 +243,7 @@ export function localCommerce({get,all,run,transaction,ledger,log,notify}) {
               run('UPDATE v4_offers SET active_version=? WHERE id=?',id,row.offer_id);
             }
             run('UPDATE v4_offer_versions SET status=?,note=? WHERE id=?',decision,reason,id);
+            notify(merchant(row.merchant).owner,'Moderação da oferta',reason,'/partners');
             break;
           }
           case 'fee_accept': {

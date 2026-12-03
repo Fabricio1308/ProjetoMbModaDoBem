@@ -122,8 +122,8 @@ function csv(data) {
     if (/^[=+\-@\t\r\n]/.test(s)) s="'"+s;
     return '"'+s.replaceAll('"','""')+'"';
   };
-  const rows=[['Protocolo','Categoria','Estado da peça','Quantidade','Status','Pontos creditados','Data'],
-    ...data.map(row=>[row.protocol,row.category,row.condition,row.quantity,stages[row.status],row.awarded,v.date(row.created_at)])];
+  const rows=[['Protocolo','Categoria','Conservação histórica','Quantidade','Doação social','Reciclagem','Status','Pontos creditados','Data'],
+    ...data.map(row=>[row.protocol,row.category,row.condition,row.quantity,row.destination_pieces?.social,row.destination_pieces?.recycling,stages[row.status],row.awarded,v.date(row.created_at)])];
   return '\uFEFF'+rows.map(row=>row.map(cell).join(';')).join('\r\n');
 }
 export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false,authSecret,otpDigits,clock }={}) {
@@ -416,7 +416,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
             return redirect('/admin/operacao?status=analise');
           case '/recompensas':
             await repo.redeem(user,text(form.reward,80),publicId(form.request));
-            return redirect('/conta?status=resgate#resgates');
+            return redirect('/carteira?status=vale');
           case '/notificacoes':
             await repo.markRead(user,form.id?publicId(form.id):null);
             return redirect('/notificacoes');
@@ -467,6 +467,7 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
       const notice=Object.hasOwn(notices,url.searchParams.get('status'))?notices[url.searchParams.get('status')]:'';
       const show=body=>render(body,200,notice);
       if (path==='/') return show(v.home(await repo.catalog()));
+      if (path==='/pontuacao'&&v4) return show(pilot.pointsPage(await v4.destinationRates()));
       if (Object.hasOwn(publicTitles,path)) return show(v.publicPage(path,await repo.catalog(),text(url.searchParams.get('q'),80)));
       if (codeRoutes.has(path)) {
         const kind=codeRoutes.get(path);
@@ -509,15 +510,10 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
           assert(commerce,'Página não encontrada.',404);
           assert(portals.some(row=>['merchant','store_staff'].includes(row.role)),'Vínculo comercial necessário.',403);
           return render(commercial.validationPage(csrf),200,notice,false,'Validar voucher');
-        case '/beneficios': {
-          assert(commerce,'Página não encontrada.',404);
-          const filters={city:text(url.searchParams.get('cidade'),80),category:text(url.searchParams.get('categoria'),80),
-            cep:text(url.searchParams.get('cep'),9),store:text(url.searchParams.get('unidade'),36)};
-          return render(commercial.marketplacePage(await commerce.marketplace(user,filters),csrf,uid,filters),200,notice,false,'Marketplace');
-        }
+        case '/beneficios':
+          return redirect('/recompensas'+url.search);
         case '/carteira':
-          assert(commerce,'Página não encontrada.',404);
-          return render(commercial.walletPage(await commerce.wallet(user),csrf),200,notice,false,'Carteira de vouchers');
+          return render(commercial.walletPage([...(commerce?await commerce.wallet(user):[]),...await repo.legacyWallet(user)].sort((a,b)=>b.redeemed_at.localeCompare(a.redeemed_at)),csrf),200,notice,false,'Carteira de vouchers');
         case '/financeiro':
           assert(commerce,'Página não encontrada.',404);
           return render(commercial.financePage(await commerce.financeView(user),csrf),200,notice,false,'Financeiro');
@@ -547,7 +543,11 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         }
         case '/recompensas': {
           const [data,catalog]=await Promise.all([repo.dashboard(user),repo.catalog()]);
-          return show(v.rewardsPage(catalog,csrf,data.overview.balance,uid,url.searchParams.get('filtro')));
+          const filters={city:text(url.searchParams.get('cidade'),80),category:text(url.searchParams.get('categoria'),80),
+            cep:text(url.searchParams.get('cep'),9),store:text(url.searchParams.get('unidade'),36),query:text(url.searchParams.get('busca'),100),
+            page:Math.min(100000,Math.max(1,parseInt(url.searchParams.get('pagina'),10)||1))};
+          const market=commerce?commercial.marketplacePage(await commerce.marketplace(user,filters),csrf,uid,filters):'';
+          return show(v.rewardsPage(catalog,csrf,data.overview.balance,uid,url.searchParams.get('filtro'),market));
         }
         case '/perfil':
           return show(v.profilePage(user,csrf,cloud,repo.canDelete!==false));
@@ -583,6 +583,8 @@ export function createHandler(repo,{ siteOrigin='',secure=false,allowIndex=false
         }
         default: {
           const voucherQr=/^\/carteira\/([a-f0-9-]+)\/qr$/i.exec(path);
+          const legacyQr=/^\/carteira\/legado\/([a-f0-9-]+)\/qr$/i.exec(path);
+          if(legacyQr) return response(qrSvg((await repo.legacyWalletVoucher(user,publicId(legacyQr[1]))).code),'image/svg+xml');
           if(voucherQr&&commerce) return response(qrSvg((await commerce.walletVoucher(user,publicId(voucherQr[1]))).code),'image/svg+xml');
           assert(donationPath&&!['cancelar','contestar'].includes(donationPath[2]),'Página não encontrada.',404);
           const row=await repo.donation(publicId(donationPath[1]),user);

@@ -40,3 +40,6 @@ A V3 mantém Node.js e renderização HTML para aproveitar o desenho e os fluxos
 
 No modo hospedado, as requisições do navegador passam pelo servidor Node.js. O servidor encaminha as operações para Auth, Storage e RPC usando o token do usuário. A função da Vercel não cria arquivos de banco em disco.
 
+
+
+Na 4.1, /recompensas agrega os catálogos e preserva as transações por origem.

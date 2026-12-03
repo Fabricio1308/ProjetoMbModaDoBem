@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLocal } from '../src/local.mjs';
 import { businessDay, plusDays } from '../src/v4/commerce-rules.mjs';
+import { randomBytes } from 'node:crypto';
 import { uid } from '../src/domain.mjs';
 
 if(process.env.VERCEL||process.env.MB_SUPABASE_URL||process.env.MB_SUPABASE_PUBLISHABLE_KEY)
   throw new Error('A demonstração V4 usa somente um SQLite temporário.');
 const directory=mkdtempSync(join(tmpdir(),'moda-v4-demo-'));
-const password='ModaBem-Demo-2026!';
+const password=process.env.MB_DEMO_PASSWORD||randomBytes(18).toString('base64url');
 process.env.MB_DB=join(directory,'demo.sqlite');
 process.env.MB_FEATURE_V4='1';
 process.env.MB_FEATURE_V4_LOGISTICS='1';
@@ -49,8 +50,10 @@ commerce.saveCommerce(partner,'offer',{store,name:'Benefício demonstrativo',des
   terms:'Apenas para testar a carteira e a validação.',starts:businessDay(),expires:plusDays(businessDay(),30),cost:'50',stock:'5',validity:'7',per_user:'4',refundable:'1'});
 const [version]=commerce.partners(root).offers;
 commerce.saveCommerce(root,'offer_status',{id:version.id,state:'approved',reason:'Benefício fictício aprovado para demonstração.'});
+commerce.saveFinance(root,'fee',{scope:'merchant',target:merchant,amount:'2,00',starts:businessDay(),terms:'Condição fictícia da demonstração local'});
+commerce.saveCommerce(partner,'fee_accept',{merchant,id:commerce.partners(partner).fees[0].id});
 repo.close();
-console.log('Demonstração V4 · SQLite temporário. Senha fictícia para todas as contas: '+password);
+if(!process.env.MB_DEMO_PASSWORD)console.log('Demonstração V4 · SQLite temporário. Senha fictícia para todas as contas: '+password);
 console.log([rootEmail,donor.email,inspector.email,operator.email,partner.email,attendant.email].join(' · '));
 process.on('exit',()=>{try{rmSync(directory,{recursive:true,force:true});}catch{}});
 await import('../server.mjs');

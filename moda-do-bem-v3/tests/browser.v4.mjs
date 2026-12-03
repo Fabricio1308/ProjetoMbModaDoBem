@@ -52,7 +52,7 @@ async function syntheticCamera(protocol) {
     await rm(directory,{recursive:true,force:true});
   }
 }
-const server=spawn(process.execPath,['scripts/demo-v4.mjs'],{env:{...process.env,PORT:'3198'},stdio:'inherit'});
+const server=spawn(process.execPath,['scripts/demo-v4.mjs'],{env:{...process.env,MB_DEMO_PASSWORD:'ModaBem-Demo-2026!',PORT:'3198'},stdio:'inherit'});
 let browser;
 try {
   for(let i=0;i<50;i++) {
@@ -77,7 +77,7 @@ try {
     await login(email);
   };
   const responsive=async(label,url)=>{
-    for(const width of [320,390,768,1024,1440]) {
+    for(const width of [320,375,390,768,1024,1440]) {
       await page.setViewportSize({width,height:870});
       await page.goto(origin+url);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Rolagem horizontal: '+label+' '+width);
@@ -92,16 +92,21 @@ try {
     return decoded;
   }
   await login('doador@example.test');
+  await responsive('pontuacao-modalidades','/pontuacao');
+  await page.locator('[data-points-simulator] [name=category]').selectOption('Camisetas');
+  await page.locator('[data-points-simulator] [name=destination]').selectOption('recycling');
+  await page.locator('[data-points-simulator] [name=quantity]').fill('3');
+  assert.match(await page.locator('[data-points-simulator] output').innerText(),/15 pontos estimados/);
   await responsive('v4-doacao','/doar');
   await page.setViewportSize({width:390,height:844});
   await page.goto(origin+'/doar');
   const started=performance.now();
+  assert.equal(await page.locator('[name=condition_0]').count(),0);
   await page.locator('[name=category_0]').selectOption('Camisetas');
   await page.locator('[name=quantity_0]').fill('2');
   await page.getByRole('button',{name:'Adicionar grupo'}).click();
   await page.locator('[name=category_1]').selectOption('Calças');
-  await page.locator('[name=condition_1]').selectOption('Inadequado para uso');
-  await page.locator('[name=destination_1]').selectOption('recycling');
+  await page.locator('[name=destination_1][value=recycling]').check();
   await page.locator('[name=quantity_1]').fill('1');
   await page.getByRole('button',{name:'Escolher local'}).click();
   await page.getByRole('button',{name:'Revisar doação'}).click();
@@ -129,7 +134,7 @@ try {
   await other('doador@example.test');
   await page.goto(donation);
   assert.match(await page.locator('main').innerText(),/Aprovada parcialmente/);
-  await responsive('v4-marketplace','/beneficios');
+  await responsive('v4-marketplace','/recompensas');
   await page.getByRole('button',{name:'Resgatar benefício'}).click();
   await page.waitForURL(origin+'/carteira?status=vale');
   const voucher=await verifyQr();

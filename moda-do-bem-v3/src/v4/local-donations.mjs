@@ -1,4 +1,4 @@
-import { admin, assert, digest, now, today, token, uid } from '../domain.mjs';
+import { admin, assert, digest, now, text, today, token, uid } from '../domain.mjs';
 import { groupInput, maxPieces, minReason, normalizeGroups, requiredText, whole } from './donation-rules.mjs';
 
 export function localDonations({ get, all, run, transaction, ledger, log, mark, notify, catalog }) {
@@ -11,7 +11,7 @@ export function localDonations({ get, all, run, transaction, ledger, log, mark, 
   const inspectionDetail = id => {
     const record = get('SELECT result,reason,awarded,inspected_at FROM v4_inspections WHERE donation_id=?',id);
     if (!record) return null;
-    return {...record,items:all('SELECT position,category,condition,destination,quantity,reason,unit_points,rule_version FROM v4_inspection_items WHERE donation_id=? ORDER BY position',id)};
+    return {...record,items:all('SELECT position,category,condition,destination,quantity,reason,unit_points,rule_version,origin_position FROM v4_inspection_items WHERE donation_id=? ORDER BY position',id)};
   };
   function policyFor(point) {
     const policy=configured(point);
@@ -24,6 +24,14 @@ export function localDonations({ get, all, run, transaction, ledger, log, mark, 
     return all('SELECT * FROM collection_points WHERE active=1 ORDER BY name').map(row=>({
       ...row,...policyFor(row.id),instructions:[row.instructions,policyFor(row.id).instructions].filter(Boolean).join(' · '),favorite:favorite.has(row.id),last:last===row.id
     })).filter(row=>row.social || row.recycling).sort((a,b)=>+b.last-+a.last||+b.favorite-+a.favorite);
+  }
+  const destinationRates=()=>all("SELECT c.id,CASE WHEN c.id='Moletons' THEN 'Moletons' ELSE c.label END label,c.image,r.recycling,r.social FROM categories c JOIN v42_rates r ON r.category=c.id WHERE c.active=1 ORDER BY c.label");
+  const snapshotFor=id=>JSON.parse(get('SELECT rates FROM v42_donation_rules WHERE donation_id=?',id)?.rates??'null');
+  function scoreDestination(group,policy,snapshot) {
+    const value=snapshot[group.category]?.[group.destination];
+    assert(Number.isInteger(value),'Categoria indisponível para esta solicitação.',409);
+    assert(!group.quantity||policy[group.destination],'O ponto não aceita esta destinação.',409);
+    return {...group,condition:'',unit_points:value,rule_version:'destinacao-'+digest(JSON.stringify(snapshot))};
   }
   function rate(category,group) {
     if (group.destination === 'recycling') {
@@ -58,6 +66,7 @@ export function localDonations({ get, all, run, transaction, ledger, log, mark, 
   }
   return {
     pointRoles,
+    destinationRates,
     canInspect: (user,point)=>authorized(user,point,'inspector'),
     isGrouped: id => Boolean(get('SELECT 1 FROM v4_donation_items WHERE donation_id=?',id)),
     donationDetail(user,row) {
@@ -67,7 +76,7 @@ export function localDonations({ get, all, run, transaction, ledger, log, mark, 
         row.id,user.id,+admin(user.role))};
     },
     donationOptions(user) {
-      return {categories:catalog().categories,points:pointList(user),
+      return {categories:destinationRates(),points:pointList(user),
         recycling:all('SELECT category,unit_points FROM v4_recycling_rates WHERE enabled=1')};
     },
     favoritePoint(user,point,enabled) {
@@ -85,19 +94,21 @@ export function localDonations({ get, all, run, transaction, ledger, log, mark, 
         const point=get('SELECT * FROM collection_points WHERE id=? AND active=1',data.point);
         assert(point,'Selecione um ponto de coleta disponível.',409);
         const policy=policyFor(point.id);
-        const items=normalizeGroups(data.items,policy.max_pieces).map(item=>({...item,...score(item,policy)}));
+        const snapshot=Object.fromEntries(destinationRates().map(row=>[row.id,row]));
+        const items=normalizeGroups(data.items,policy.max_pieces,true).map(item=>scoreDestination(item,policy,snapshot));
         const date=today();
         if(data.campaign)assert(get(`SELECT 1 FROM campaigns WHERE id=? AND active=1 AND starts_at<=? AND ends_at>=?
           AND (point_id IS NULL OR point_id=?)`,data.campaign,date,date,point.id),'Campanha indisponível para este ponto.',409);
         const total=items.reduce((sum,item)=>sum+item.quantity,0);
         const estimated=items.reduce((sum,item)=>sum+item.quantity*item.unit_points,0);
         const first=items.find(item=>item.destination==='social')??items[0];
-        const condition=first.condition==='Inadequado para uso'?'Ruim':first.condition;
+        const condition='Bom'; // Compatibilidade com a coluna obrigatória do SQLite antigo.
         const protocol='MDB-'+token(10).toUpperCase();
         const imageKey=file?user.id+'/donations/'+data.id:null;
         if(file)run('INSERT INTO private_images VALUES (?,?,?,?)',imageKey,user.id,file.type,file.bytes);
         run(`INSERT INTO donations(id,user_id,protocol,category,condition,quantity,point,campaign,estimated,image_key,created_at,updated_at)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,data.id,user.id,protocol,first.category,condition,total,point.id,data.campaign,estimated,imageKey,now(),now());
+        run('INSERT INTO v42_donation_rules VALUES (?,?)',data.id,JSON.stringify(snapshot));
         items.forEach((item,position)=>run('INSERT INTO v4_donation_items VALUES (?,?,?,?,?,?,?,?)',data.id,position,
           item.category,item.condition,item.destination,item.quantity,item.unit_points,item.rule_version));
         run(`INSERT INTO v4_preferences(user_id,last_point) VALUES (?,?)
@@ -117,7 +128,7 @@ export function localDonations({ get, all, run, transaction, ledger, log, mark, 
     },
     findInspection(user,code) {
       const row=scopedDonation(user,code);
-      return {protocol:row.protocol,point:row.point,status:row.status,estimated:row.estimated,items:itemRows(row),
+      return {protocol:row.protocol,point:row.point,status:row.status,estimated:row.estimated,items:itemRows(row),destinationRules:snapshotFor(row.id),
         inspection:inspectionDetail(row.id),canFinalize:row.user_id!==user.id};
     },
     finalizeInspection(user,code,input) {
@@ -128,24 +139,30 @@ export function localDonations({ get, all, run, transaction, ledger, log, mark, 
         const originals=itemRows(row);
         assert(input.items.length===originals.length,'Confira todos os grupos.');
         const policy=policyFor(row.point);
-        const items=input.items.map((item,index)=>{
+        const snapshot=snapshotFor(row.id);
+        let partial=false;
+        const items=input.items.flatMap((item,index)=>{
           const saved=originals[index];
-          const clean=groupInput(item,true);
-          const changed=['category','condition','destination','quantity'].some(key=>saved[key]!==clean[key]);
+          const clean=groupInput(item,true,Boolean(snapshot));
+          const split=snapshot&&item.split_quantity?whole(item.split_quantity,0,maxPieces,'Confira a divisão.'):0;
+          const changed=split>0||['category','condition','destination','quantity'].some(key=>saved[key]!==clean[key]);
           const reason=String(item.reason??'').trim().slice(0,300);
           assert(!changed || reason.length>=minReason,'Informe o motivo de cada divergência.');
-          return {...clean,reason,...score(clean,policy,saved)};
+          partial ||= clean.quantity+split<saved.quantity;
+          const primary=snapshot?scoreDestination(clean,policy,snapshot):{...clean,...score(clean,policy,saved)};
+          const rows=[primary];
+          if(split) rows.push(scoreDestination({...clean,quantity:split,destination:clean.destination==='social'?'recycling':'social'},policy,snapshot));
+          return rows.map(group=>({...group,reason,origin_position:index}));
         });
         const total=items.reduce((sum,item)=>sum+item.quantity,0);
         assert(total<=policy.max_pieces,'O total aprovado supera a capacidade por solicitação.');
-        const partial=items.some((item,index)=>item.quantity<originals[index].quantity);
         const result=total===0?'rejected':partial?'partial':'approved';
         const reason=result==='approved'?String(input.reason??'').trim().slice(0,300):
           requiredText(input.reason,300,'Informe a justificativa geral da fiscalização.');
         const awarded=items.reduce((sum,item)=>sum+item.quantity*item.unit_points,0);
         run('INSERT INTO v4_inspections VALUES (?,?,?,?,?,?)',row.id,user.id,result,reason,awarded,now());
-        items.forEach((item,position)=>run('INSERT INTO v4_inspection_items VALUES (?,?,?,?,?,?,?,?,?)',row.id,position,item.category,
-          item.condition,item.destination,item.quantity,item.reason,item.unit_points,item.rule_version));
+        items.forEach((item,position)=>run('INSERT INTO v4_inspection_items VALUES (?,?,?,?,?,?,?,?,?,?)',row.id,position,item.category,
+          item.condition,item.destination,item.quantity,item.reason,item.unit_points,item.rule_version,item.origin_position));
         const status=total?'approved':'rejected';
         run('UPDATE donations SET status=?,quantity=?,awarded=?,reason=?,updated_at=? WHERE id=?',status,total||row.quantity,awarded,reason||null,now(),row.id);
         if (row.status==='pending') mark(row.id,user,'received');
@@ -183,7 +200,7 @@ export function localDonations({ get, all, run, transaction, ledger, log, mark, 
         points:all('SELECT id,name FROM collection_points ORDER BY name LIMIT 100'),
         members:all('SELECT user_id,point,role,active FROM v4_point_members ORDER BY point,role LIMIT 100'),
         policies:all('SELECT * FROM v4_point_policy ORDER BY point LIMIT 100'),
-        rates:all('SELECT * FROM v4_recycling_rates ORDER BY category LIMIT 100'),
+        rates:destinationRates(),
         disputes:all("SELECT q.id,q.reason,q.created_at,d.protocol FROM v4_disputes q JOIN donations d ON d.id=q.donation_id WHERE q.status='open' ORDER BY q.created_at LIMIT 100")
       };
     },
@@ -216,6 +233,18 @@ export function localDonations({ get, all, run, transaction, ledger, log, mark, 
             run('INSERT INTO v4_point_members VALUES (?,?,?,?) ON CONFLICT(user_id,point,role) DO UPDATE SET active=excluded.active',
               data.user_id,data.point,data.role,+(data.active==='1'));
             log(user,'saved','point_member',data.user_id,null,{point:data.point,role:data.role,active:data.active==='1'});
+            break;
+          }
+          case 'destination_rate': {
+            const id=text(data.category,80);
+            const recycling=whole(data.recycling_points,0,1_000_000,'Pontuação inválida.');
+            const social=whole(data.social_points,0,1_000_000,'Pontuação inválida.');
+            if(text(data.name,100)){
+              assert(/^[a-z0-9][a-z0-9-]{1,59}$/.test(id),'Informe um identificador válido.');
+              run('INSERT INTO categories(id,label,active,rates) VALUES (?,?,1,?)',id,requiredText(data.name,100,'Informe o nome da categoria.'),JSON.stringify({Ruim:0,Regular:0,Bom:0,Ótimo:0}));
+            }
+            run('INSERT INTO v42_rates VALUES (?,?,?) ON CONFLICT(category) DO UPDATE SET recycling=excluded.recycling,social=excluded.social',id,recycling,social);
+            log(user,'saved','destination_rate',id,null,{recycling,social});
             break;
           }
           case 'recycling': {

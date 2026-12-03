@@ -12,3 +12,6 @@ O núcleo PostgreSQL usa tabelas no schema privado, privilégios explícitos e v
 - A API do Auth é a proteção distribuída contra abuso. Os limites reais sob carga na Vercel e a aplicação da migration em PostgreSQL ainda precisam de validação em ambiente isolado.
 
 A suíte local verifica regras e contratos. Os testes com provedor simulado não comprovam entrega de e-mail.
+
+
+A 4.1 restringe o retorno de carteira e usa o verificador de sessão compartilhado na RPC comercial. A auditoria hospedada e a revisão manual dos avisos do Supabase permanecem pendentes.

@@ -22,3 +22,8 @@
 - Integração de PostgreSQL, Auth e Storage do Supabase e entrada para Vercel.
 - Testes em SQLite e roteiro de integração PostgreSQL com registros fictícios revertidos.
 
+
+
+## 4.1.0
+
+Central de recompensas, condição comercial explícita e reforço de sessão da RPC comercial.

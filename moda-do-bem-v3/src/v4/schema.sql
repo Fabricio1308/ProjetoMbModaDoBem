@@ -54,3 +54,6 @@ CREATE TABLE IF NOT EXISTS v4_disputes (
   created_at TEXT NOT NULL, resolved_at TEXT
 ) STRICT;
 CREATE UNIQUE INDEX IF NOT EXISTS v4_disputes_open ON v4_disputes(donation_id) WHERE status='open';
+
+CREATE TABLE IF NOT EXISTS v42_rates (category TEXT PRIMARY KEY REFERENCES categories(id), recycling INTEGER NOT NULL CHECK(recycling BETWEEN 0 AND 1000000), social INTEGER NOT NULL CHECK(social BETWEEN 0 AND 1000000)) STRICT;
+CREATE TABLE IF NOT EXISTS v42_donation_rules (donation_id TEXT PRIMARY KEY REFERENCES donations(id), rates TEXT NOT NULL) STRICT;

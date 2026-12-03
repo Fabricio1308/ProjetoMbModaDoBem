@@ -80,7 +80,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
   }
   const v4=env.MB_FEATURE_V4==='1'?{
     logisticsModule,
-    commerceModule: {
+    commerceModule: env.MB_FEATURE_V4_COMMERCE==='0'?null:{
       commercialRoles: user => commerce(user,'roles'),
       partners: user => commerce(user,'partners'),
       marketplace: (user,filters) => commerce(user,'marketplace',filters),
@@ -95,6 +95,7 @@ export function createSupabase(env=process.env, fetcher=fetch) {
       saveFinance: (user,kind,data) => commerce(user,'saveFinance',{kind,data})
     },
     pointRoles:user=>operations(user,'roles'),
+    destinationRates:()=>request('/rest/v1/rpc/moda_destination_rates',{method:'POST',body:{}}),
     donationOptions:user=>operations(user,'options'),
     favoritePoint:(user,point,active)=>operations(user,'favorite',{point,active}),
     createDonation:(user,item,file)=>withDonationImage(user,item,file,data=>operations(user,'create',data)),
@@ -239,6 +240,8 @@ export function createSupabase(env=process.env, fetcher=fetch) {
     donation:(id,user) => read('donation',{ id },user.access),
     donate:(user,item,file)=>withDonationImage(user,item,file,data=>write('donate',data,user)),
     transition:(user,id,target,reason,fields) => write('transition',{ id,target,reason,...fields },user),
+    legacyWallet:user=>request('/rest/v1/rpc/moda_legacy_wallet',{method:'POST',access:user.access,body:{}}),
+    legacyWalletVoucher:(user,id)=>request('/rest/v1/rpc/moda_legacy_wallet',{method:'POST',access:user.access,body:{redemption:id}}),
     redeem:(user,reward,requestId) => write('redeem',{ reward,request:requestId },user),
     voucher:(user,id,data) => write('voucher',{ id,...data },user),
     adminView:(user,filter) => read('admin',filter,user.access),

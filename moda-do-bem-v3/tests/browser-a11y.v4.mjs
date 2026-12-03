@@ -3,7 +3,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
 const origin='http://127.0.0.1:3197';
-const server=spawn(process.execPath,['scripts/demo-v4.mjs'],{env:{...process.env,PORT:'3197'},stdio:'ignore'});
+const server=spawn(process.execPath,['scripts/demo-v4.mjs'],{env:{...process.env,MB_DEMO_PASSWORD:'ModaBem-Demo-2026!',PORT:'3197'},stdio:'ignore'});
 let browser;
 try {
   for(let i=0;i<50;i++) {
@@ -15,7 +15,7 @@ try {
   const context=await browser.newContext({viewport:{width:390,height:844},bypassCSP:true});
   const page=await context.newPage();
   for(const [email,routes] of [
-    ['doador@example.test',['/doar','/beneficios','/carteira']],
+    ['doador@example.test',['/doar','/recompensas','/carteira']],
     ['fiscal@example.test',['/fiscal','/logistica']],
     ['lojista@example.test',['/partners','/financeiro']],
     ['atendimento@example.test',['/partners/validar']]

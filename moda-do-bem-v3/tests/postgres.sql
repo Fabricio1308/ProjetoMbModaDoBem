@@ -28,8 +28,11 @@ begin
     t:=public.moda_read('admin','{}');
     if not (t ? 'audit') then raise exception 'Admin sem auditoria'; end if;
     perform set_config('request.jwt.claims',jsonb_build_object('sub',donor,'session_id',ds,'role','authenticated')::text,true);
-    perform public.moda_write('donate',jsonb_build_object('id',donation_id,'category','Camisetas','condition','Bom','quantity',30,'point','test-point'));
-    perform public.moda_write('donate',jsonb_build_object('id',refusal_id,'category','Camisetas','condition','Bom','quantity',1,'point','test-point'));
+    -- Simulate legacy records created before the destination migration.
+    insert into public.donations(id,user_id,category,condition,quantity,point,estimated) values
+      (donation_id,donor,'Camisetas','Bom',30,'test-point',600),
+      (refusal_id,donor,'Camisetas','Bom',1,'test-point',20);
+    insert into public.donation_history(donation_id,actor,status) values (donation_id,donor,'pending'),(refusal_id,donor,'pending');
     begin
       perform public.moda_write('transition',jsonb_build_object('id',donation_id,'target','received'));
       raise exception 'Doador alterou status de recebimento';
@@ -59,6 +62,15 @@ begin
     perform set_config('request.jwt.claims',jsonb_build_object('sub',donor,'session_id',ds,'role','authenticated')::text,true);
     select (public.moda_write('redeem',jsonb_build_object('reward','test-reward','request',request_id))#>>'{}')::uuid into redemption_id;
     select (public.moda_write('redeem',jsonb_build_object('reward','test-reward','request',request_id))#>>'{}')::uuid into replay_id;
+    t:=public.moda_legacy_wallet(redemption_id);
+    if coalesce(t->>'code','') !~ '^VCH-[0-9A-F]{20}$' then raise exception 'Voucher automático ausente'; end if;
+    perform set_config('request.jwt.claims',jsonb_build_object('sub',outsider,'session_id',os,'role','authenticated')::text,true);
+    begin
+      perform public.moda_legacy_wallet(redemption_id);
+      raise check_violation;
+    exception when no_data_found then null;
+    end;
+    perform set_config('request.jwt.claims',jsonb_build_object('sub',donor,'session_id',ds,'role','authenticated')::text,true);
     if redemption_id is distinct from replay_id then raise exception 'Repetição gerou outro resgate'; end if;
     begin
       perform public.moda_write('redeem',jsonb_build_object('reward','test-reward','request',gen_random_uuid()));
@@ -80,4 +92,3 @@ end
 $checks$;
 select 'passed' as transactional_integration,
   not exists(select 1 from auth.users where email like 'test-%@example.test') as fixtures_removed;
-

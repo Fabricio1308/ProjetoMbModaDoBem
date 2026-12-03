@@ -9,3 +9,6 @@
 - Execute npm run check, npm test e npm run build antes de concluir.
 - Evite incluir arquivos de ambiente, chaves, dados SQLite e informações pessoais em commits.
 
+
+
+- Valide /recompensas com oferta aprovada, taxa vigente e aceite. Faça o ensaio hospedado em projeto de QA separado.

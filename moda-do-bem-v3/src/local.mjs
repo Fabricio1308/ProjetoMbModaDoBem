@@ -46,6 +46,12 @@ export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('.
       (ignore ? 'NOTHING' : 'UPDATE SET '+keys.filter(key => key !== 'id').map(key => key+'=excluded.'+key).join(',')), ...bind);
   }
   for (const item of categorySeed) upsert('categories',item,true);
+  if (!get("SELECT 1 FROM pragma_table_info('v4_inspection_items') WHERE name='origin_position'"))
+    db.exec('ALTER TABLE v4_inspection_items ADD COLUMN origin_position INTEGER');
+  for (const [id,label,recycling,social] of JSON.parse(readFileSync(new URL('./v4/destination-seed.json',import.meta.url),'utf8'))) {
+    upsert('categories',{id,label,active:true,rates:{Ruim:0,Regular:0,Bom:0,Ótimo:0}},true);
+    run('INSERT OR IGNORE INTO v42_rates VALUES (?,?,?)',id,recycling,social);
+  }
   for (const item of rewardSeed) upsert('rewards',item,true);
   upsert('collection_points',historicalPoint,true);
   const dummyHash = passwordHash(token());
@@ -223,12 +229,25 @@ export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('.
         assert(profile(user.id).points>=reward.cost,'Saldo insuficiente para esse resgate.',409);
         const id = uid();
         run('UPDATE rewards SET stock=stock-1 WHERE id=?',rewardId);
-        run('INSERT INTO reward_redemptions(id,user_id,reward_id,request_id,label,cost,protocol,created_at) VALUES (?,?,?,?,?,?,?,?)',
-          id,user.id,rewardId,requestId,reward.name,reward.cost,'RES-'+token(8).toUpperCase(),now());
+        run('INSERT INTO reward_redemptions(id,user_id,reward_id,request_id,label,cost,protocol,created_at,voucher,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+          id,user.id,rewardId,requestId,reward.name,reward.cost,'RES-'+token(8).toUpperCase(),now(),'VCH-'+token(10).toUpperCase(),reward.expires_at);
         ledger(user.id,-reward.cost,'redemption',id);
-        notify(user.id,'Resgate solicitado','Acompanhe a emissão do voucher no seu histórico.','/conta#resgates');
+        notify(user.id,'Voucher disponível','Consulte o código na carteira.','/carteira');
         return id;
       });
+    },
+    legacyWallet(user) {
+      return all(`SELECT d.id,d.label,d.cost points,p.name location,r.description conditions,d.expires_at expires_on,
+        d.used_at,d.created_at redeemed_at,1 legacy,
+        CASE WHEN d.used_at IS NOT NULL THEN 'used' WHEN d.voucher IS NULL THEN 'pending' WHEN d.expires_at<? THEN 'expired' ELSE 'active' END status,
+        CASE WHEN d.used_at IS NULL AND (d.expires_at IS NULL OR d.expires_at>=?) THEN d.voucher END code
+        FROM reward_redemptions d JOIN rewards r ON r.id=d.reward_id LEFT JOIN partners p ON p.id=r.partner_id
+        WHERE d.user_id=? ORDER BY d.created_at DESC,d.id LIMIT 100`,today(),today(),user.id);
+    },
+    legacyWalletVoucher(user,id) {
+      const row=get('SELECT voucher code FROM reward_redemptions WHERE id=? AND user_id=? AND used_at IS NULL AND (expires_at IS NULL OR expires_at>=?)',id,user.id,today());
+      assert(/^VCH-[A-F0-9]{20}$/.test(row?.code??''),'Voucher indisponível.',404);
+      return row;
     },
     voucher(user,id,data) {
       checkAdmin(user);
@@ -254,7 +273,14 @@ export function createLocal(path = process.env.MB_DB || fileURLToPath(new URL('.
       if (filter.status in stages) { criteria.push('d.status=?'); args.push(filter.status); }
       const match = criteria.length ? ' WHERE '+criteria.join(' AND ') : '';
       const data = {
-        donations: all('SELECT d.*,p.name AS donor FROM donations d LEFT JOIN profiles p ON p.id=d.user_id'+match+' ORDER BY d.created_at DESC LIMIT 25 OFFSET ?',...args,filter.offset??0),
+        donations: all('SELECT d.*,p.name AS donor FROM donations d LEFT JOIN profiles p ON p.id=d.user_id'+match+' ORDER BY d.created_at DESC LIMIT 25 OFFSET ?',...args,filter.offset??0).map(row=>{
+          if(!enableV4)return row;
+          const items=all('SELECT destination,quantity FROM v4_inspection_items WHERE donation_id=? UNION ALL SELECT destination,quantity FROM v4_donation_items WHERE donation_id=? AND NOT EXISTS(SELECT 1 FROM v4_inspections WHERE donation_id=?)',row.id,row.id,row.id);
+          const pieces={};
+          for(const item of items)pieces[item.destination]=(pieces[item.destination]??0)+item.quantity;
+          const snapshot=get('SELECT 1 FROM v42_donation_rules WHERE donation_id=?',row.id);
+          return {...row,condition:snapshot?null:row.condition,destination_pieces:pieces};
+        }),
         overview: { ...get("SELECT count(*) AS total,count(*) FILTER(WHERE status IN ('pending','received','reviewing')) AS pending,count(*) FILTER(WHERE status='approved') AS approved,count(*) FILTER(WHERE status='rejected') AS rejected,coalesce(sum(quantity) FILTER(WHERE status='approved'),0) AS pieces,coalesce(sum(awarded),0) AS credits FROM donations"),
           ...get('SELECT count(*) AS rewards,count(voucher) AS issued,coalesce(sum(cost),0) AS spent FROM reward_redemptions'),
           users:get('SELECT count(*) AS n FROM profiles').n,

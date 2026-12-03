@@ -134,10 +134,15 @@ test('crédito é único e saldo resiste a resgates simultâneos',async t=>{
   const redemption=data.redemptions[0];
   assert.equal((await browser.post('/recompensas',{reward:'vale-50',request:redemption.request_id})).status,303);
   assert.equal(repo.catalog().rewards.find(x=>x.id==='vale-50').stock,1);
-  assert.equal(redemption.voucher,null);
-  repo.voucher(leader,redemption.id,{code:'TESTE-NAO-VALIDO',expires:null});
+  assert.match(redemption.voucher,/^VCH-[A-F0-9]{20}$/);
+  const wallet=await browser.send('/carteira');
+  assert.match(await wallet.text(),new RegExp(redemption.voucher));
+  assert.match((await browser.send('/carteira/legado/'+redemption.id+'/qr')).headers.get('content-type'),/svg/);
+  assert.match(repo.legacyWalletVoucher(user,redemption.id).code,/^VCH-[A-F0-9]{20}$/);
   repo.voucher(leader,redemption.id,{use:true});
   assert.ok(repo.dashboard(user).redemptions[0].used_at);
+  assert.throws(()=>repo.voucher(leader,redemption.id,{use:true}),{status:409});
+  assert.throws(()=>repo.legacyWalletVoucher(user,redemption.id),{status:404});
 });
 test('alteração de senha e exclusão revogam as sessões',async t=>{
   const repo=createLocal(':memory:');

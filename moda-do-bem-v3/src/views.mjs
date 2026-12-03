@@ -30,7 +30,7 @@ export function layout(title,body,context) {
   const priv = !['/','/sobre','/novidades','/pontos-de-coleta','/pontuacao','/campanhas','/ajuda','/privacidade','/termos'].includes(path);
   const nav = (label,href) => '<a href="'+href+'"'+(path===href?' aria-current="page"':'')+'>'+label+'</a>';
   const absolute=origin ? h(origin+path) : '';
-  const menu=nav('Como funciona','/#como-funciona')+nav('Campanhas','/campanhas')+nav('Pontos de coleta','/pontos-de-coleta')+nav('Ajuda','/ajuda');
+  const menu=nav('Como funciona','/#como-funciona')+nav('Campanhas','/campanhas')+nav('Pontos de coleta','/pontos-de-coleta')+nav('Recompensas','/recompensas')+nav('Ajuda','/ajuda');
   const operations=v4&&(portals.some(row=>['inspector','school_manager'].includes(row.role)))?nav('Fiscal','/fiscal'):'';
   const opsAdmin=v4&&admin(user?.role)?nav('Operação','/admin/operacao'):'';
   const logisticsNav=logistics&&(admin(user?.role)||portals.some(row=>['logistics','inspector'].includes(row.role)))?nav('Logística','/logistica'):'';
@@ -40,7 +40,7 @@ export function layout(title,body,context) {
   const workspace=user&&['/conta','/doar','/perfil','/recompensas','/notificacoes','/conquistas','/beneficios','/carteira'].includes(path);
   if(workspace) {
     const links=[['Visão geral','/conta'],['Nova doação','/doar'],['Minhas doações','/conta#minhas-doacoes'],
-      ['Extrato de pontos','/conta#extrato'],['Recompensas','/recompensas'],...(commerce?[['Marketplace','/beneficios'],['Carteira','/carteira'],['Seja parceiro','/partners']]:[]),...(achievements?[['Conquistas','/conquistas']]:[]),['Notificações','/notificacoes'],['Meu perfil','/perfil']];
+      ['Extrato de pontos','/conta#extrato'],['Recompensas','/recompensas'],['Carteira','/carteira'],...(commerce?[['Seja parceiro','/partners']]:[]),...(achievements?[['Conquistas','/conquistas']]:[]),['Notificações','/notificacoes'],['Meu perfil','/perfil']];
     const items=links.map(([label,url])=>nav(label,url)).join('');
     body='<div class="container workspace"><aside><nav class="account-nav" aria-label="Área do doador">'+items+'</nav>'+
       '<details class="account-mobile"><summary>Área do doador</summary><nav aria-label="Área do doador">'+items+'</nav></details>'+
@@ -102,7 +102,7 @@ export function publicPage(path,catalog,query='') {
     btn('Pontos de coleta','/pontos-de-coleta','secondary')+btn('Pontuação','/pontuacao','secondary')+
     btn('Minhas doações','/conta#minhas-doacoes','secondary')+'</div><div class="faq">'+
     [['codigo','O código não chegou','Confira o endereço, o spam e o lixo eletrônico. Volte à tela do código e aguarde a contagem para reenviar.'],
-    ['doar','Como faço uma doação?','Escolha a categoria, informe o estado das roupas e selecione um ponto ativo. Guarde o protocolo e apresente-o na entrega.'],
+    ['doar','Como faço uma doação?','Escolha os tipos de roupa, a destinação e um ponto ativo. Guarde o protocolo e apresente-o na entrega.'],
     ['pontos','Quando recebo pontos?','O saldo muda após a equipe aprovar a doação. Acompanhe os créditos no seu extrato.'],
     ['recompensa','Como resgato uma recompensa?','Entre na conta, confira os pontos, a validade e a disponibilidade e confirme o resgate.'],
     ['cancelar','Como cancelo uma doação?','Abra suas doações e use Cancelar enquanto a entrega ainda estiver pendente.'],
@@ -133,7 +133,7 @@ export function publicPage(path,catalog,query='') {
   if (path==='/privacidade') return page('Privacidade','<article class="card prose"><h2>Dados da sua conta</h2><p>Usamos nome e e-mail para administrar a conta e registrar doações e resgates. Fotos de perfil e da entrega são opcionais. O sistema restringe o acesso à sua conta e aos membros autorizados da equipe.</p>'+
     '<h2>Controle e exclusão</h2><p>Em Meu perfil, você pode atualizar os dados e solicitar a exclusão da conta. Registros operacionais podem ser mantidos de forma desvinculada da sua identidade para integridade do histórico.</p></article>');
   return page('Termos de uso','<article class="card prose"><h2>Doações</h2><p>Registre somente peças que você pode entregar e confira as instruções do ponto de coleta. A equipe avalia as peças antes de creditar os pontos.</p>'+
-    '<h2>Resgates</h2><p>As recompensas dependem do estoque e da autorização do parceiro emissor. O protocolo permite acompanhar a solicitação. O voucher válido é registrado separadamente pela equipe.</p></article>');
+    '<h2>Resgates</h2><p>As recompensas dependem do estoque e da autorização do parceiro emissor. O voucher é emitido no resgate e fica disponível na carteira.</p></article>');
 }
 export function stat(label,value) {
   return '<div class="metric"><span>'+h(label)+'</span><strong>'+number(value)+'</strong></div>';
@@ -190,7 +190,7 @@ export function welcome(user,csrf,done=false) {
 export function donationDetail(row,catalog,csrf,user) {
   return page('Acompanhar doação','<div class="grid two"><section class="card"><h2>Comprovante de registro</h2><p class="protocol">'+h(row.protocol)+'</p>'+
     '<button type="button" class="button secondary" data-copy="'+h(row.protocol)+'" hidden>Copiar protocolo</button><span aria-live="polite" data-copy-status></span>'+
-    '<p>'+h(labelFor(catalog.categories,row.category))+' · '+number(row.quantity)+' peça(s) · '+h(row.condition)+'</p>'+
+    '<p>'+h(labelFor(catalog.categories,row.category))+' · '+number(row.quantity)+' peça(s)'+(row.condition?h(' · '+row.condition):'')+'</p>'+
     '<p>'+h(labelFor(catalog.points,row.point))+' · '+date(row.created_at)+'</p><p>'+status(row.status)+'</p>'+
     '<p>'+number(row.estimated)+' pontos estimados'+(row.status==='approved'?' · '+number(row.awarded)+' creditados':'')+'</p>'+
     '<img class="qr" src="/doacoes/'+h(row.id)+'/qr" width="145" height="145" alt="Código QR do protocolo '+h(row.protocol)+'">'+
@@ -225,7 +225,7 @@ export function dashboard(user,data,catalog,csrf,filters) {
       h(row.protocol)+' · '+number(row.quantity)+' peça(s) · '+date(row.created_at)+'</p></div>'+status(row.status)+'</article>')):empty('Nenhuma doação para exibir','Se você aplicou filtros, tente outro período ou status.'))+
     '</div>'+pagination('/conta',filters.page,{ status:filters.status,desde:filters.since },data.donations.length===25),'minhas-doacoes')+
     section('Extrato de pontos',data.ledger.length?'<div class="card table-wrap"><table><thead><tr><th scope="col">Data</th><th scope="col">Origem</th><th scope="col">Pontos</th></tr></thead><tbody>'+
-    list(data.ledger.map(row=>'<tr><td>'+date(row.created_at)+'</td><td>'+h({ donation:'Aprovação de doação',redemption:'Resgate',migration:'Saldo migrado' }[row.source])+
+    list(data.ledger.map(row=>'<tr><td>'+date(row.created_at)+'</td><td>'+h({ donation:'Aprovação de doação',redemption:'Resgate',migration:'Saldo migrado',voucher_refund:'Devolução de voucher' }[row.source])+
     '</td><td>'+(row.amount>0?'+':'')+number(row.amount)+'</td></tr>'))+'</tbody></table></div>':empty('Extrato vazio','Os créditos e débitos vão aparecer aqui.'),'extrato')+
     section('Meus resgates','<div class="history">'+(data.redemptions.length?list(data.redemptions.map(redemptionCard)):empty('Nenhum resgate','As recompensas solicitadas vão aparecer aqui.'))+'</div>','resgates')+
     section('Campanhas','<div class="grid three">'+(catalog.campaigns.length?list(catalog.campaigns.slice(0,3).map(campaignCard)):empty('Nenhuma campanha publicada','Veja as próximas iniciativas na página de campanhas.',link('Abrir campanhas','/campanhas')))+'</div>'),
@@ -236,7 +236,7 @@ function redemptionCard(row) {
     (row.voucher?'<p><strong>Voucher</strong> '+h(row.voucher)+(row.expires_at?' · Válido até '+date(row.expires_at):'')+'</p>':'')+
     '</div><span class="status '+(row.voucher?'approved':'pending')+'">'+(row.used_at?'Utilizado':row.voucher?'Emitido':'Aguardando emissão')+'</span></article>';
 }
-export function rewardsPage(catalog,csrf,balance,requestId,filter) {
+export function rewardsPage(catalog,csrf,balance,requestId,filter,market='') {
   const offerings=catalog.rewards.map(row=>{
     const expired=Boolean(row.expires_at && row.expires_at<today());
     const enabled=row.active && row.stock>0 && !expired && catalog.partners.some(p=>p.id===row.partner_id);
@@ -245,7 +245,7 @@ export function rewardsPage(catalog,csrf,balance,requestId,filter) {
   const rows=offerings.filter(row=>filter==='disponiveis'?row.enabled:filter==='saldo'?row.enabled&&balance>=row.cost:true);
   const tabs='<nav class="filters" aria-label="Filtrar recompensas">'+link('Todas','/recompensas')+
     link('Disponíveis','/recompensas?filtro=disponiveis')+link('Com meu saldo','/recompensas?filtro=saldo')+'</nav>';
-  return page('Recompensas',tabs+(rows.length?'<div class="grid two">'+list(rows.map(row=>{
+  return page('Recompensas',market+(market?'<h2>Recompensas do programa</h2>':'')+tabs+(rows.length?'<div class="grid two">'+list(rows.map(row=>{
     const content=row.enabled&&balance>=row.cost?'<details><summary>Solicitar resgate</summary>'+form('/recompensas',csrf,
       hidden('reward',row.id)+hidden('request',requestId())+'<p>Confirme o débito de '+number(row.cost)+' pontos.</p>','Confirmar resgate',{style:'light'})+'</details>':
       '<p><span class="status">'+(row.expired?'Oferta encerrada':row.enabled?'Faltam '+number(row.cost-balance)+' pontos':'Indisponível no momento')+'</span></p>';

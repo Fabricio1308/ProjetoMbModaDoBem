@@ -30,3 +30,6 @@ Piloto modular com doador, fiscal, logística, parceiros e financeiro na mesma a
 ## Riscos restantes antes do piloto hospedado
 
 Concluir operações PostgreSQL de comércio e financeiro. Testar o provisionamento de contas e vínculos em uma instância isolada. Exercitar a câmera em aparelhos físicos, acessibilidade integral, concorrência real, tarefas programadas, notificações operacionais, procedimentos de uso e regras comerciais. Revisar o plano de retenção de dados antes de usar dados reais.
+
+
+As limitações acima descrevem a entrega inicial. A V4 hospedada recebeu comércio PostgreSQL posteriormente. Consulte RELEASE-4.1.md para o estado da candidata.

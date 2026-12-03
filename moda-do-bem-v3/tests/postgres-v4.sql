@@ -28,6 +28,12 @@ begin
     ]'::jsonb);
     if public.moda_v4('create',draft)#>>'{}'<>request_id::text then raise exception 'Identificador incorreto'; end if;
     perform public.moda_v4('create',draft);
+    if (select estimated from public.donations where id=request_id)<>65 then raise check_violation; end if;
+    select id into session_id from auth.sessions where user_id=manager;
+    perform set_config('request.jwt.claims',jsonb_build_object('sub',manager,'session_id',session_id)::text,true);
+    perform public.moda_v4('save','{"kind":"destination_rate","data":{"category":"Camisetas","recycling_points":"80","social_points":"90"}}');
+    select id into session_id from auth.sessions where user_id=donor;
+    perform set_config('request.jwt.claims',jsonb_build_object('sub',donor,'session_id',session_id)::text,true);
     detail:=public.moda_v4('detail',jsonb_build_object('id',request_id));
     if jsonb_array_length(detail->'items')<>2 then raise exception 'Agrupamento incorreto'; end if;
     if (select points from public.profiles where id=donor)<>0 then raise exception 'Crédito prematuro'; end if;
@@ -43,16 +49,16 @@ begin
     perform set_config('request.jwt.claims',jsonb_build_object('sub',inspector,'session_id',session_id)::text,true);
     detail:=public.moda_v4('find',jsonb_build_object('code',protocol));
     draft:=jsonb_build_object('code',protocol,'reason','Conferência parcial','items',
-      (select jsonb_agg(value||jsonb_build_object('quantity',case when value->>'destination'='recycling' then 0 else 2 end,'reason','Divergência na conferência') order by n)
+      (select jsonb_agg(value||jsonb_build_object('quantity',case when value->>'destination'='recycling' then 0 else 2 end,'split_quantity',case when value->>'destination'='social' then 1 else 0 end,'reason','Divergência na conferência') order by n)
        from jsonb_array_elements(detail->'items') with ordinality q(value,n)));
     detail:=public.moda_v4('finalize',draft);
-    if detail->>'result'<>'partial' or detail->>'awarded'<>'40' then raise exception 'Fiscalização incorreta %',detail; end if;
+    if detail->>'result'<>'partial' or detail->>'awarded'<>'35' then raise exception 'Fiscalização incorreta %',detail; end if;
     begin
       perform public.moda_v4('finalize',draft);
       raise sqlstate 'XX000' using message='Fiscalização duplicada';
     exception when raise_exception then null;
     end;
-    if (select points from public.profiles where id=donor)<>40 or
+    if (select points from public.profiles where id=donor)<>35 or
       (select count(*) from public.points_ledger where source_id=request_id)<>1 then raise exception 'Extrato incorreto'; end if;
     if has_table_privilege('authenticated','moda_private.v4_donation_items','select') or
       has_function_privilege('anon','public.moda_v4(text,jsonb)','execute') then raise exception 'Privilégios indevidos'; end if;

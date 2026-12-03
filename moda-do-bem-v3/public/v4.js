@@ -9,7 +9,7 @@ for (const form of document.querySelectorAll('[data-v4-donation]')) {
   const favorite=form.closest('.workspace-content')?.querySelector('form[action="/doar/favorito"]');
   let stage=0;
 
-  const data=row=>Object.fromEntries([...row.querySelectorAll('input,select')].map(input=>[input.name.split('_')[0],input.value]));
+  const data=row=>Object.fromEntries([...row.querySelectorAll('input,select')].filter(input=>input.type!=='radio'||input.checked).map(input=>[input.name.split('_')[0],input.value]));
   const visible=()=>items.filter(row=>!row.hidden);
   function toggle(row, hide) {
     row.hidden=hide;
@@ -26,13 +26,15 @@ for (const form of document.querySelectorAll('[data-v4-donation]')) {
         points+=quantity*(recycling[item.category]??0);
       } else {
         forSocial+=quantity;
-        points+=quantity*(social[item.category]?.[item.condition]??0);
+        points+=quantity*(social[item.category]??0);
       }
     }
     const place=point.selectedOptions[0];
     const invalid=total>Number(place.dataset.limit)||forRecycling>0&&place.dataset.recycling!=='1'||
       forSocial>0&&place.dataset.social!=='1';
     point.setCustomValidity(invalid?'O ponto não aceita essa quantidade ou destinação. Confira os limites.':'');
+    const live=form.querySelector('[data-live-points]');
+    if(live)live.textContent=points+' pontos estimados';
     summary.textContent=total+' peças · '+forSocial+' para doação social · '+forRecycling+' para reciclagem · '+points+' pontos estimados · '+place.textContent;
     if (favorite) {
       favorite.elements.point.value=point.value;
@@ -54,7 +56,7 @@ for (const form of document.querySelectorAll('[data-v4-donation]')) {
   for(const [i,item] of items.entries()) {
     toggle(item,i>0&&!data(item).category&&!data(item).quantity);
     const category=item.querySelector('select');
-    const quantity=item.querySelector('input');
+    const quantity=item.querySelector('input[type=number]');
     category.required=true;
     quantity.required=true;
     item.querySelector('[data-remove]')?.addEventListener('click',()=>{
@@ -160,4 +162,33 @@ for (const form of document.querySelectorAll('[data-qr-form]')) {
   stop.addEventListener('click',()=>{close();status.textContent='Câmera fechada. Você pode digitar o código.';});
   form.addEventListener('submit',close);
   window.addEventListener('pagehide',close);
+}
+
+for(const form of document.querySelectorAll('[data-points-simulator]')) {
+  const rates=JSON.parse(form.dataset.rates);
+  const update=()=>{
+    const quantity=form.elements.quantity;
+    const points=quantity.validity.valid?(rates[form.elements.category.value]?.[form.elements.destination.value]??0)*(Number(quantity.value)||0):0;
+    form.querySelector('output').textContent=points+' pontos estimados';
+  };
+  form.addEventListener('input',update);
+  form.addEventListener('submit',event=>event.preventDefault());
+  update();
+}
+for(const total of document.querySelectorAll('[data-review-total]')) {
+  const rates=JSON.parse(total.dataset.destinationRates);
+  const form=total.closest('form');
+  const update=()=>{
+    let score=0;
+    for(const category of form.querySelectorAll('select[name^=category_]')) {
+      const suffix=category.name.slice('category'.length);
+      const way=form.elements['destination'+suffix].value;
+      const other=way==='social'?'recycling':'social';
+      score+=(rates[category.value]?.[way]??0)*(Number(form.elements['quantity'+suffix].value)||0);
+      score+=(rates[category.value]?.[other]??0)*(Number(form.elements['split'+suffix].value)||0);
+    }
+    total.textContent='Pontuação após conferência: '+score+' pontos';
+  };
+  form.addEventListener('input',update);
+  update();
 }

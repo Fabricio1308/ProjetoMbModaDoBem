@@ -50,3 +50,8 @@ A foto de abertura é uma imagem gerada para esta versão e ilustra as roupas qu
 ## Verificação por código
 
 Consulte **docs/AUTHENTICATION.md** e **docs/EMAIL-SETUP.md** para preparar o Supabase e ativar o código sem afetar a confirmação por link.
+
+
+## Versão 4.1
+
+A candidata integra o catálogo comercial PostgreSQL à central de recompensas. Consulte [a entrega e a validação](docs/RELEASE-4.1.md).

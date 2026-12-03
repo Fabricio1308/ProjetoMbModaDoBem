@@ -33,3 +33,6 @@ Use um deployment anterior verificado ou gere um novo preview a partir do commit
 ## Preview da V3.1
 
 Use um deployment exclusivo de preview e preserve o apontamento do endereço público da V3.0. Copie apenas variáveis válidas para o ambiente de teste. Mantenha MB_ALLOW_INDEX=0. Configure MB_AUTH_FLOW_SECRET somente após validar Auth e SMTP, e MB_FEATURE_V31_DB após aplicar as duas migrations incrementais. Consulte EMAIL-SETUP.md.
+
+
+A V4 publicada possui comércio PostgreSQL. A candidata 4.1 exige migration adicional e teste no projeto isolado antes da promoção. Preserve a configuração de autenticação do ambiente.

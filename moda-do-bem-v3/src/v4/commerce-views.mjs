@@ -2,7 +2,7 @@ import * as v from '../views.mjs';
 import { businessDay, cash, invoiceStatus } from './commerce-rules.mjs';
 import { scanner } from './donation-views.mjs';
 
-const state={review:'Em análise',approved:'Aprovada',rejected:'Recusada',suspended:'Suspensa',paused:'Pausada',
+const state={pending:'Aguardando emissão',review:'Em análise',approved:'Aprovada',rejected:'Recusada',suspended:'Suspensa',paused:'Pausada',
   superseded:'Substituída',active:'Ativo',used:'Utilizado',expired:'Expirado',cancelled:'Cancelado'};
 const card=(name,body)=>'<section class="card"><h2>'+v.h(name)+'</h2>'+body+'</section>';
 const opt=(values)=>Object.entries(values).map(([key,label])=>v.choice(key,label)).join('');
@@ -14,27 +14,30 @@ const details=(label,body)=>'<details class="card"><summary>'+v.h(label)+'</summ
 const work=(route,csrf,kind,fields,label,item='')=>v.form(route,csrf,v.hidden('kind',kind)+v.hidden('id',item)+fields,label);
 
 export function marketplacePage(data,csrf,uid,filters) {
-  const items=data.items.map(item=>card(item.name,
-    '<p>'+v.h(item.store_name)+' · '+v.h(item.city)+' · '+v.h(item.category)+'</p><p>'+v.h(item.description)+'</p>'+
+  const pageUrl=number=>'/recompensas?'+new URLSearchParams(Object.fromEntries(Object.entries({cidade:filters.city,categoria:filters.category,cep:filters.cep,unidade:filters.store,busca:filters.query,pagina:number}).filter(([,value])=>value)));
+  const paging=(filters.page>1?v.btn('Anterior',pageUrl(filters.page-1),'secondary'):'')+(data.items.length>24?v.btn('Próxima',pageUrl(filters.page+1),'secondary'):'');
+  const items=data.items.slice(0,24).map(item=>card(item.name,
+    '<p>'+v.h(item.merchant_name)+' · '+v.h(item.store_name)+' · '+v.h(item.city)+' · '+v.h(item.category)+'</p><p>'+v.h(item.description)+'</p>'+
     '<p><strong>'+v.number(item.cost)+' pontos</strong> · Disponível até '+v.date(item.expires_on)+'</p>'+
     details('Ver condições', '<p>'+v.h(item.terms)+'</p>')+
     (item.stock>0&&data.balance>=item.cost?v.form('/beneficios',csrf,v.hidden('version',item.id)+v.hidden('request',uid()),'Resgatar benefício'):
       '<p>'+(!item.stock?'Oferta esgotada.':'Saldo insuficiente.')+'</p>'))).join('');
-  const search='<form action="/beneficios" method="get" class="grid two">'+field('Sua cidade','cidade',filters.city,'maxlength="80"')+
+  const search='<form action="/recompensas" method="get" class="grid two">'+field('Buscar oferta ou loja','busca',filters.query,'maxlength="100"')+field('Priorizar cidade','cidade',filters.city,'maxlength="80"')+
     field('Categoria','categoria',filters.category,'maxlength="80"')+field('CEP ou prefixo','cep',filters.cep,'inputmode="numeric" maxlength="9"')+
-    field('Unidade','unidade',filters.store,'maxlength="36"')+v.submit('Buscar benefícios','secondary')+'</form>';
-  return v.page('Marketplace de benefícios','<div class="v4-portal v4-stack">'+card('Encontre benefícios','<p>Saldo de '+v.number(data.balance)+' pontos.</p>'+search)+
-    '<div class="actions">'+v.btn('Abrir carteira','/carteira','secondary')+v.btn('Recompensas anteriores','/recompensas','secondary')+'</div>'+
-    '<div class="grid two">'+(items||'<p>Nenhuma oferta publicada corresponde à busca.</p>')+'</div></div>',
-    'Consulte as condições e os locais antes de resgatar.');
+    v.submit('Buscar benefícios','secondary')+'</form>';
+  return '<div class="v4-portal v4-stack">'+card('Encontre benefícios','<p>Saldo de '+v.number(data.balance)+' pontos.</p>'+search)+
+    '<div class="actions">'+v.btn('Abrir carteira','/carteira','secondary')+v.btn('Histórico de resgates','/conta#resgates','secondary')+'</div>'+
+    '<div class="grid two">'+(items||'<p>Nenhuma oferta publicada corresponde à busca.</p>')+'</div>'+paging+'</div>';
 }
 export function walletPage(rows,csrf) {
   const items=rows.map(row=>card(row.label,'<p><strong>'+v.h(state[row.status])+'</strong> · '+v.number(row.points)+' pontos</p>'+
-    '<p>'+v.h(row.location)+' · '+v.h(row.city)+' · '+v.h(row.address)+'</p><p>'+v.h(row.conditions)+'</p><p>Validade até '+v.date(row.expires_on)+'</p>'+
-    (row.status==='active'?'<p class="protocol">'+v.h(row.code)+'</p><img class="qr" width="176" height="176" alt="QR Code do voucher" src="/carteira/'+v.h(row.id)+'/qr">':'')+
+    '<p>'+[row.location,row.city,row.address].filter(Boolean).map(v.h).join(' · ')+'</p><p>'+v.h(row.conditions)+'</p><p>'+(row.expires_on?'Validade até '+v.date(row.expires_on):'Sem data de vencimento informada')+'</p>'+
+    (row.status==='active'?'<p class="protocol">'+v.h(row.code)+'</p>'+
+      (/^VCH-[A-F0-9]{20}$/.test(row.code)?'<img class="qr" width="176" height="176" alt="QR Code do voucher" src="/carteira/'+(row.legacy?'legado/':'')+v.h(row.id)+'/qr">':''):'')+
+    (row.legacy&&row.status==='active'?'<p>Recompensa do programa. Apresente o código à equipe Moda do Bem.</p>':'')+
     (row.status==='active'&&row.refundable?v.form('/carteira/cancelar',csrf,v.hidden('id',row.id),'Cancelar voucher',{style:'secondary'}):'')+
     (row.restored?'<p>Pontos devolvidos ao extrato.</p>':'')+(row.used_at?'<p>Utilizado em '+v.date(row.used_at)+'</p>':''))).join('');
-  return v.page('Carteira de vouchers','<div class="actions">'+v.btn('Explorar benefícios','/beneficios','secondary')+v.btn('Resgates anteriores','/conta#resgates','secondary')+
+  return v.page('Carteira de vouchers','<div class="actions">'+v.btn('Explorar benefícios','/recompensas','secondary')+v.btn('Resgates anteriores','/conta#resgates','secondary')+
     '</div><div class="grid two">'+(items||'<p>Seus vouchers aparecerão aqui após o resgate.</p>')+'</div>');
 }
 export function validationPage(csrf,outcome,code='') {
@@ -104,7 +107,7 @@ export function partnersPage(data,csrf) {
 export function financePage(data,csrf) {
   const {charges,invoices,payments,merchants,privileged,fees,superadmin}=data;
   const amount=(label)=>field(label,'amount','','required inputmode="decimal" pattern="[0-9]+([,.][0-9]{1,2})?"');
-  const gross=charges.filter(row=>row.kind==='usage').reduce((sum,row)=>sum+row.cents,0);
+  const gross=charges.filter(row=>row.kind==='usage'&&!row.demonstration).reduce((sum,row)=>sum+row.cents,0);
   const credit=charges.filter(row=>row.kind==='credit').reduce((sum,row)=>sum-row.cents,0);
   const net=invoices.reduce((sum,row)=>sum+row.net_cents-row.paid_cents,0);
   const paid=invoices.reduce((sum,row)=>sum+row.paid_cents,0);
@@ -130,12 +133,14 @@ export function financePage(data,csrf) {
         amount('Valor recebido (R$)')+field('Referência de conciliação','reference')+v.field('Recebido em','received','date',businessDay()),
         'Registrar pagamento',row.id)):''));
   }).join('');
+  const demoTotal=charges.filter(row=>row.demonstration).reduce((sum,row)=>sum+row.cents,0);
   const chargeList=charges.map(row=>'<tr><td>'+v.date(row.business_on)+'</td><td>'+v.h(row.label??'Ajuste')+'</td><td>'+v.h(row.location??'')+
-    '</td><td>'+cash(row.cents)+'</td><td>'+v.h(row.kind==='credit'?'Estorno':row.invoice?'Faturado':'A faturar')+
+    '</td><td>'+cash(row.cents)+'</td><td>'+v.h(row.demonstration?'Demonstração · sem cobrança':row.kind==='credit'?'Estorno':row.invoice?'Faturado':'A faturar')+
     (privileged&&row.kind==='usage'?'<details><summary>Estornar</summary>'+work('/financeiro',csrf,'reverse',note('Justificativa','reason'),'Registrar estorno',row.id)+'</details>':'')+
     '</td></tr>').join('');
-  return v.page('Financeiro','<div class="v4-portal v4-stack">'+summary+roles+setup+'<h2>Cobranças</h2><div class="grid two">'+
+  return v.page('Financeiro','<div class="v4-portal v4-stack">'+summary+(demoTotal?'<p>Total demonstrativo, sem cobrança: '+cash(demoTotal)+'</p>':'')+roles+setup+'<h2>Cobranças</h2><div class="grid two">'+
     (billing||'<p>Nenhuma cobrança fechada.</p>')+'</div><h2>Lançamentos</h2>'+v.btn('Exportar CSV','/financeiro/exportar','secondary')+
     (chargeList?'<div class="v4-table" tabindex="0" role="region" aria-label="Tabela de lançamentos"><table><thead><tr><th>Data</th><th>Oferta</th><th>Unidade</th><th>Valor</th><th>Situação</th></tr></thead><tbody>'+
       chargeList+'</tbody></table></div>':'<p>Nenhum lançamento disponível.</p>')+'</div>','As taxas são geradas após a utilização. Pagamentos são conciliados após recebimento.');
 }
+

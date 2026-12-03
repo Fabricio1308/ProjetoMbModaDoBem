@@ -24,7 +24,9 @@ export function localLogistics({get,all,run,transaction,log,notify}, scope) {
       assert(admin(user.role)||roles.some(row=>['inspector','logistics'].includes(row.role)),'Vínculo operacional necessário.',403);
       const isAdmin=admin(user.role);
       const allowedPoint=point=>allowed(user,point);
-      const collectors=all(`SELECT c.*,p.name AS point_name,p.city,p.state,k.school FROM v4_collectors c JOIN collection_points p ON p.id=c.point
+      const collectors=all(`SELECT c.*,p.name AS point_name,p.city,p.state,k.school,
+        coalesce((SELECT sum(i.quantity) FROM v4_inspection_items i JOIN donations d ON d.id=i.donation_id
+          WHERE d.point=c.point AND i.destination=c.destination),0) AS inspected_pieces FROM v4_collectors c JOIN collection_points p ON p.id=c.point
         LEFT JOIN v4_point_policy k ON k.point=p.id ORDER BY p.name,c.name`).filter(row=>allowedPoint(row.point));
       const rows=all(`SELECT p.*,c.point,c.destination,c.name AS collector_name,n.city,n.state,k.school, b.batch
         FROM v4_pickups p JOIN v4_collectors c ON c.id=p.collector JOIN collection_points n ON n.id=c.point
